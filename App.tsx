@@ -1,59 +1,29 @@
-import React, { useState } from 'react';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { View, StyleSheet } from 'react-native';
-import { LightTheme, DarkTheme } from './src/theme/colors';
-import { HomeScreen } from './src/screens/HomeScreen';
-import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
+import React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer } from '@react-navigation/native';
+import { AppNavigator } from './src/navigation/AppNavigator';
+import { StatusBar } from 'react-native';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 
-const MainApp = () => {
-  const insets = useSafeAreaInsets();
-  const [isDark, setIsDark] = useState(false);
-  const [currentScreen, setCurrentScreen] = useState<'home' | 'analytics'>('home');
-
-  const theme = isDark ? DarkTheme : LightTheme;
-
-  const toggleTheme = () => setIsDark(prev => !prev);
+const RootApp = () => {
+  const { isDark } = useTheme();
 
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.background,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-        },
-      ]}
-    >
-      {currentScreen === 'home' ? (
-        <HomeScreen
-          theme={theme}
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          onNavigateAnalytics={() => setCurrentScreen('analytics')}
-        />
-      ) : (
-        <AnalyticsScreen
-          theme={theme}
-          onBack={() => setCurrentScreen('home')}
-        />
-      )}
-    </View>
+    <NavigationContainer>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <AppNavigator />
+    </NavigationContainer>
   );
 };
 
 const App = () => {
   return (
     <SafeAreaProvider>
-      <MainApp />
+      <ThemeProvider>
+        <RootApp />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
 
 export default App;

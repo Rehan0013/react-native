@@ -1,0 +1,185 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Alert, Share } from 'react-native';
+import { useTheme } from '../../hooks/useDatabase';
+import { exportDatabaseJSON, importDatabaseJSON } from '../../data/database/backup';
+import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { ListGroup } from '../../components/ui/ListGroup';
+import { Button } from '../../components/ui/Button';
+import { Download, Upload, Copy, CheckCircle } from 'lucide-react-native';
+
+export const BackupRestoreScreen = ({ navigation }: any) => {
+  const { theme } = useTheme();
+
+  const [exportJson, setExportJson] = useState('');
+  const [importJsonText, setImportJsonText] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const handleGenerateBackup = () => {
+    const json = exportDatabaseJSON();
+    setExportJson(json);
+    Alert.alert('Backup Generated', 'JSON snapshot generated. You can share or copy this data backup.');
+  };
+
+  const handleShareBackup = async () => {
+    const json = exportJson || exportDatabaseJSON();
+    try {
+      await Share.share({
+        title: 'Medmity Database Backup',
+        message: json,
+      });
+    } catch (err: any) {
+      Alert.alert('Share Error', err?.message || 'Failed to share backup');
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    if (!importJsonText.trim()) {
+      Alert.alert('Empty Input', 'Please paste valid backup JSON text into the restore field.');
+      return;
+    }
+
+    Alert.alert(
+      'Confirm Restore',
+      'Restoring from JSON backup will overwrite current local database state. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore Now',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await importDatabaseJSON(importJsonText.trim());
+              Alert.alert('Success', 'Database restored successfully from JSON backup!');
+              setImportJsonText('');
+            } catch (err: any) {
+              Alert.alert('Restore Failed', err?.message || 'Invalid or corrupted backup JSON');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={styles.padding}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>Offline Backup & Restore</Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+          Medmity stores all medicines, batches, sales, and ledger entries locally. Export a JSON snapshot to save off-device or migrate data.
+        </Text>
+
+        {/* Export Section */}
+        <ListGroup header="Export Database Backup">
+          <View style={styles.cardInner}>
+            <Button
+              title="Generate JSON Backup"
+              leftIcon={<Download size={18} color="#FFFFFF" />}
+              onPress={handleGenerateBackup}
+            />
+
+            {exportJson.length > 0 && (
+              <View style={styles.exportArea}>
+                <TextInput
+                  value={exportJson}
+                  multiline
+                  editable={false}
+                  style={[
+                    styles.jsonBox,
+                    {
+                      backgroundColor: theme.inputBackground,
+                      color: theme.textPrimary,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                />
+                <Button
+                  title="Share Backup File / Text"
+                  variant="secondary"
+                  leftIcon={<Upload size={18} color={theme.primary} />}
+                  onPress={handleShareBackup}
+                  style={{ marginTop: Spacing.sm }}
+                />
+              </View>
+            )}
+          </View>
+        </ListGroup>
+
+        {/* Restore Section */}
+        <ListGroup header="Import / Restore From Backup">
+          <View style={styles.cardInner}>
+            <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+              Paste JSON backup text below to restore database:
+            </Text>
+            <TextInput
+              value={importJsonText}
+              onChangeText={setImportJsonText}
+              placeholder="Paste JSON payload here..."
+              placeholderTextColor={theme.textTertiary}
+              multiline
+              numberOfLines={6}
+              style={[
+                styles.jsonInput,
+                {
+                  backgroundColor: theme.inputBackground,
+                  color: theme.textPrimary,
+                  borderColor: theme.border,
+                },
+              ]}
+            />
+            <Button
+              title="Restore Database State"
+              variant="danger"
+              leftIcon={<Upload size={18} color="#FFFFFF" />}
+              onPress={handleRestoreBackup}
+              style={{ marginTop: Spacing.md }}
+            />
+          </View>
+        </ListGroup>
+      </View>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  padding: {
+    padding: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
+  },
+  title: {
+    ...Typography.title1,
+  },
+  subtitle: {
+    ...Typography.footnote,
+    marginTop: 4,
+    marginBottom: Spacing.md,
+  },
+  cardInner: {
+    padding: Spacing.md,
+  },
+  exportArea: {
+    marginTop: Spacing.md,
+  },
+  jsonBox: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    height: 120,
+    borderRadius: Radii.sm,
+    padding: Spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  inputLabel: {
+    ...Typography.footnote,
+    marginBottom: Spacing.xs,
+  },
+  jsonInput: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    height: 120,
+    borderRadius: Radii.sm,
+    padding: Spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+});

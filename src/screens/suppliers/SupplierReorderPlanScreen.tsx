@@ -1,0 +1,585 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, Alert, Share } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { supplierRepo } from '../../data/repositories/supplierRepo';
+import { medicineRepo } from '../../data/repositories/medicineRepo';
+import { supplierOrderRepo } from '../../data/repositories/supplierOrderRepo';
+import { SupplierOrderPlan, SupplierOrderItem, OrderPriority, Medicine } from '../../data/models/types';
+import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Button } from '../../components/ui/Button';
+import { ListGroup } from '../../components/ui/ListGroup';
+import { Badge } from '../../components/ui/Badge';
+import { BottomSheet } from '../../components/ui/BottomSheet';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Plus, Minus, Trash2, Share2, Zap, PackageCheck, Save, Edit3 } from 'lucide-react-native';
+
+export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
+  const { draftId, supplierId } = route.params || {};
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  useDatabaseState();
+
+  const [plan, setPlan] = useState<SupplierOrderPlan | null>(() => {
+    if (draftId) {
+      return supplierOrderRepo.getDraftById(draftId) || null;
+    }
+    const existing = supplierOrderRepo.getAllDraftsForSupplier(supplierId);
+    return existing.length > 0 ? existing[0] : null;
+  });
+
+  const [orderTitle, setOrderTitle] = useState(plan ? plan.orderTitle : '');
+  const [showAddSheet, setShowAddSheet] = useState(false);
+  const [medSearch, setMedSearch] = useState('');
+  const [customItemName, setCustomItemName] = useState('');
+  const [customQty, setCustomQty] = useState('10');
+
+  useEffect(() => {
+    if (!plan && supplierId) {
+      supplierOrderRepo.createDraft(supplierId).then(newDraft => {
+        setPlan(newDraft);
+        setOrderTitle(newDraft.orderTitle);
+      });
+    }
+  }, [supplierId]);
+
+  const supplier = plan ? supplierRepo.getSupplierById(plan.supplierId) : null;
+  const medicines = medicineRepo.getAllMedicines();
+  const filteredMeds = medicines.filter(
+    m =>
+      m.name.toLowerCase().includes(medSearch.toLowerCase()) ||
+      m.genericName.toLowerCase().includes(medSearch.toLowerCase())
+  );
+
+  if (!plan || !supplier) {
+    return (
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <Text style={{ color: theme.textPrimary, padding: 20 }}>Loading draft...</Text>
+      </View>
+    );
+  }
+
+  const handleSaveDraft = async (updatedPlan?: SupplierOrderPlan) => {
+    const target = updatedPlan || {
+      ...plan,
+      orderTitle: orderTitle.trim() || plan.orderTitle,
+      updatedAt: new Date().toISOString(),
+    };
+    setPlan(target);
+    await supplierOrderRepo.saveDraft(target);
+  };
+
+  const handleDeleteDraft = () => {
+    Alert.alert(
+      'Delete Order Draft',
+      `Are you sure you want to delete "${plan.orderTitle}"? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Draft',
+          style: 'destructive',
+          onPress: async () => {
+            await supplierOrderRepo.deleteDraft(plan.id);
+            Alert.alert('Deleted', 'Order draft removed.');
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleAutoFillLowStock = async () => {
+    const count = await supplierOrderRepo.autoAddLowStockItemsToDraft(plan.id);
+    if (count > 0) {
+      const refreshed = supplierOrderRepo.getDraftById(plan.id);
+      if (refreshed) setPlan(refreshed);
+      Alert.alert('Auto-Filled', `Added ${count} low stock item(s) to this draft.`);
+    } else {
+      Alert.alert('No New Items', 'All current low stock medicines are already in this draft.');
+    }
+  };
+
+  const handleAddMedicineItem = async (med: Medicine) => {
+    const existingIndex = plan.items.findIndex(i => i.medicineId === med.id);
+    let updatedItems: SupplierOrderItem[];
+
+    if (existingIndex !== -1) {
+      updatedItems = [...plan.items];
+      updatedItems[existingIndex].requestedQuantity += 10;
+    } else {
+      const newItem: SupplierOrderItem = {
+        id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        medicineId: med.id,
+        medicineName: med.name,
+        unit: med.unit,
+        requestedQuantity: 10,
+        priority: 'normal',
+      };
+      updatedItems = [...plan.items, newItem];
+    }
+
+    const updatedPlan = { ...plan, items: updatedItems };
+    await handleSaveDraft(updatedPlan);
+    setShowAddSheet(false);
+    setMedSearch('');
+  };
+
+  const handleAddCustomItem = async () => {
+    if (!customItemName.trim()) {
+      Alert.alert('Required', 'Please enter item name.');
+      return;
+    }
+    const qty = parseInt(customQty) || 10;
+    const newItem: SupplierOrderItem = {
+      id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      medicineName: customItemName.trim(),
+      unit: 'pack',
+      requestedQuantity: qty,
+      priority: 'normal',
+    };
+    const updatedPlan = { ...plan, items: [...plan.items, newItem] };
+    await handleSaveDraft(updatedPlan);
+    setCustomItemName('');
+    setShowAddSheet(false);
+  };
+
+  const updateQuantity = async (index: number, delta: number) => {
+    const updatedItems = [...plan.items];
+    const newQty = updatedItems[index].requestedQuantity + delta;
+
+    if (newQty <= 0) {
+      updatedItems.splice(index, 1);
+    } else {
+      updatedItems[index].requestedQuantity = newQty;
+    }
+    await handleSaveDraft({ ...plan, items: updatedItems });
+  };
+
+  const togglePriority = async (index: number) => {
+    const updatedItems = [...plan.items];
+    const current = updatedItems[index].priority;
+    const next: OrderPriority = current === 'high' ? 'normal' : current === 'normal' ? 'low' : 'high';
+    updatedItems[index].priority = next;
+    await handleSaveDraft({ ...plan, items: updatedItems });
+  };
+
+  const removeItem = async (index: number) => {
+    const updatedItems = [...plan.items];
+    updatedItems.splice(index, 1);
+    await handleSaveDraft({ ...plan, items: updatedItems });
+  };
+
+  const handleShareOrder = async () => {
+    const shareText = supplierOrderRepo.formatOrderShareText(plan.id);
+    try {
+      await Share.share({
+        title: `Order Request - ${supplier?.name}`,
+        message: shareText,
+      });
+    } catch (err: any) {
+      Alert.alert('Share Error', err?.message || 'Failed to share order text');
+    }
+  };
+
+  const handleConvertToStockIn = async () => {
+    if (plan.items.length === 0) {
+      Alert.alert('Empty Draft', 'Please add items to this draft before converting to Stock-In.');
+      return;
+    }
+
+    Alert.alert(
+      'Process Stock-In',
+      'Stock received? This will take you to Stock-In entry where you can edit batch numbers, quantities, and prices before adding to inventory.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Proceed to Stock-In',
+          onPress: async () => {
+            // Mark draft status as converted
+            await handleSaveDraft({ ...plan, status: 'converted' });
+            navigation.navigate('MainTabs', {
+              screen: 'Inventory',
+              params: {
+                screen: 'AddStock',
+                params: {
+                  supplierId: supplier.id,
+                  prefillItems: plan.items,
+                },
+              },
+            });
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <ScrollView contentContainerStyle={[styles.padding, { paddingBottom: insets.bottom + Spacing.xxxl }]}>
+        {/* Draft Title & Status Banner */}
+        <View style={styles.titleSection}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Draft Title:</Text>
+          <View style={styles.titleRow}>
+            <TextInput
+              value={orderTitle}
+              onChangeText={setOrderTitle}
+              onEndEditing={() => handleSaveDraft()}
+              placeholder="Draft Name..."
+              placeholderTextColor={theme.textTertiary}
+              style={[styles.titleInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+            />
+            <Badge
+              label={plan.status === 'converted' ? 'STOCK-IN COMPLETE' : 'DRAFT'}
+              variant={plan.status === 'converted' ? 'success' : 'info'}
+            />
+          </View>
+          <Text style={[styles.supplierText, { color: theme.textSecondary }]}>
+            Distributor: {supplier.name} ({supplier.phone})
+          </Text>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionGrid}>
+          <Button
+            title="Auto-Fill Low Stock"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Zap size={16} color={theme.warning} />}
+            onPress={handleAutoFillLowStock}
+            style={styles.gridBtn}
+          />
+          <Button
+            title="Add Item"
+            variant="outline"
+            size="sm"
+            leftIcon={<Plus size={16} color={theme.primary} />}
+            onPress={() => setShowAddSheet(true)}
+            style={styles.gridBtn}
+          />
+          <Button
+            title="Save Draft"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Save size={16} color={theme.primary} />}
+            onPress={() => {
+              handleSaveDraft();
+              Alert.alert('Draft Saved', 'Order draft updated successfully.');
+            }}
+            style={styles.gridBtn}
+          />
+        </View>
+
+        {/* Draft Items List */}
+        <ListGroup header={`Order Items (${plan.items.length})`}>
+          {plan.items.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Plus size={36} color={theme.textTertiary} />
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Order Items Added Yet</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                Tap Auto-Fill Low Stock or Add Item to prepare next order draft.
+              </Text>
+            </View>
+          ) : (
+            plan.items.map((item, index) => (
+              <View
+                key={item.id}
+                style={[styles.itemCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+              >
+                <View style={styles.itemHeader}>
+                  <View style={styles.flex1}>
+                    <Text style={[styles.itemName, { color: theme.textPrimary }]}>{item.medicineName}</Text>
+                    {item.notes ? (
+                      <Text style={[styles.itemNote, { color: theme.textSecondary }]}>{item.notes}</Text>
+                    ) : null}
+                  </View>
+
+                  <Pressable onPress={() => togglePriority(index)}>
+                    <Badge
+                      label={item.priority.toUpperCase()}
+                      variant={item.priority === 'high' ? 'danger' : item.priority === 'normal' ? 'info' : 'neutral'}
+                      size="sm"
+                    />
+                  </Pressable>
+                </View>
+
+                <View style={[styles.itemFooter, { borderTopColor: theme.divider }]}>
+                  <View style={styles.qtyControls}>
+                    <Pressable
+                      onPress={() => updateQuantity(index, -1)}
+                      style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
+                    >
+                      <Minus size={14} color={theme.textPrimary} />
+                    </Pressable>
+                    <Text style={[styles.qtyText, { color: theme.textPrimary }]}>
+                      {item.requestedQuantity} {item.unit}s
+                    </Text>
+                    <Pressable
+                      onPress={() => updateQuantity(index, 1)}
+                      style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
+                    >
+                      <Plus size={14} color={theme.textPrimary} />
+                    </Pressable>
+                  </View>
+
+                  <Pressable onPress={() => removeItem(index)} hitSlop={8}>
+                    <Trash2 size={18} color={theme.danger} />
+                  </Pressable>
+                </View>
+              </View>
+            ))
+          )}
+        </ListGroup>
+
+        {/* Order Instructions & Notes */}
+        <ListGroup header="Order Notes / Delivery Instructions">
+          <View style={styles.notesBox}>
+            <TextInput
+              value={plan.notes || ''}
+              onChangeText={txt => setPlan({ ...plan, notes: txt })}
+              onEndEditing={() => handleSaveDraft()}
+              placeholder="e.g. Request Net 30 terms, deliver before Friday 2 PM..."
+              placeholderTextColor={theme.textTertiary}
+              multiline
+              numberOfLines={3}
+              style={[styles.notesInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+            />
+          </View>
+        </ListGroup>
+
+        {/* Bottom Actions: Share, Convert to Stock-In, Delete */}
+        <View style={styles.footerActions}>
+          {plan.items.length > 0 && (
+            <>
+              <Button
+                title="Purchased — Add to Stock (Stock-In)"
+                variant="primary"
+                size="lg"
+                leftIcon={<PackageCheck size={18} color="#FFFFFF" />}
+                onPress={handleConvertToStockIn}
+              />
+
+              <Button
+                title="Share / Send Order to Supplier (WhatsApp)"
+                variant="secondary"
+                size="md"
+                leftIcon={<Share2 size={18} color={theme.primary} />}
+                onPress={handleShareOrder}
+                style={{ marginTop: Spacing.sm }}
+              />
+            </>
+          )}
+
+          <Button
+            title="Delete Order Draft"
+            variant="danger"
+            size="md"
+            leftIcon={<Trash2 size={18} color="#FFFFFF" />}
+            onPress={handleDeleteDraft}
+            style={{ marginTop: Spacing.md }}
+          />
+        </View>
+      </ScrollView>
+
+      {/* Add Item Bottom Sheet */}
+      <BottomSheet visible={showAddSheet} onClose={() => setShowAddSheet(false)} title="Add Item to Order Draft">
+        <SearchBar value={medSearch} onChangeText={setMedSearch} placeholder="Search inventory medicine..." />
+
+        <View style={styles.sheetContent}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Existing Medicines:</Text>
+          <ScrollView style={{ maxHeight: 200 }}>
+            {filteredMeds.map(m => (
+              <Pressable
+                key={m.id}
+                onPress={() => handleAddMedicineItem(m)}
+                style={[styles.sheetRow, { borderBottomColor: theme.divider }]}
+              >
+                <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>{m.name}</Text>
+                <Text style={[styles.sheetSub, { color: theme.textSecondary }]}>
+                  {m.category.toUpperCase()} • Unit: {m.unit}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <View style={[styles.customBox, { borderTopColor: theme.divider }]}>
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Or Add Custom Item:</Text>
+            <View style={styles.customRow}>
+              <TextInput
+                value={customItemName}
+                onChangeText={setCustomItemName}
+                placeholder="Item name (e.g. Surgical Gloves)"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.customInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+              />
+              <TextInput
+                value={customQty}
+                onChangeText={setCustomQty}
+                keyboardType="number-pad"
+                placeholder="Qty"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.qtyInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+              />
+              <Button title="Add" size="sm" onPress={handleAddCustomItem} />
+            </View>
+          </View>
+        </View>
+      </BottomSheet>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  padding: {
+    padding: Spacing.lg,
+  },
+  titleSection: {
+    marginBottom: Spacing.md,
+  },
+  sectionLabel: {
+    ...Typography.caption1,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  titleInput: {
+    flex: 1,
+    ...Typography.title2,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radii.sm,
+  },
+  supplierText: {
+    ...Typography.footnote,
+    marginTop: 4,
+  },
+  actionGrid: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  gridBtn: {
+    flex: 1,
+  },
+  emptyCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.md,
+  },
+  emptyTitle: {
+    ...Typography.headline,
+    marginTop: Spacing.sm,
+  },
+  emptySub: {
+    ...Typography.footnote,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  itemCard: {
+    borderRadius: Radii.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  itemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  flex1: {
+    flex: 1,
+  },
+  itemName: {
+    ...Typography.headline,
+  },
+  itemNote: {
+    ...Typography.footnote,
+    marginTop: 2,
+  },
+  itemFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: Spacing.md,
+    paddingTop: Spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  qtyControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  qtyBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: Radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyText: {
+    ...Typography.footnote,
+    fontWeight: '600',
+    minWidth: 50,
+    textAlign: 'center',
+  },
+  notesBox: {
+    padding: Spacing.md,
+  },
+  notesInput: {
+    ...Typography.body,
+    padding: Spacing.sm,
+    borderRadius: Radii.sm,
+    textAlignVertical: 'top',
+    minHeight: 70,
+  },
+  footerActions: {
+    marginTop: Spacing.lg,
+  },
+  sheetContent: {
+    marginTop: Spacing.md,
+  },
+  sheetRow: {
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  sheetTitle: {
+    ...Typography.headline,
+  },
+  sheetSub: {
+    ...Typography.footnote,
+    marginTop: 2,
+  },
+  customBox: {
+    marginTop: Spacing.md,
+    paddingTop: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  customRow: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+    alignItems: 'center',
+  },
+  customInput: {
+    flex: 2,
+    ...Typography.body,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radii.sm,
+  },
+  qtyInput: {
+    width: 60,
+    ...Typography.body,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radii.sm,
+    textAlign: 'center',
+  },
+});
