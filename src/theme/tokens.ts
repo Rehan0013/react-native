@@ -55,7 +55,7 @@ export const LightThemeColors: ThemeColors = {
 export const DarkThemeColors: ThemeColors = {
   primary: '#0A84FF',
   primaryLight: '#153A66',
-  background: '#000000',
+  background: '#121212',
   cardBackground: '#1C1C1E',
   modalBackground: '#2C2C2E',
   textPrimary: '#FFFFFF',

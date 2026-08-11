@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../hooks/useDatabase';
 import { LayoutGrid, Package, ShoppingCart, BarChart3, Settings } from 'lucide-react-native';
 
@@ -28,6 +29,7 @@ import { SettingsHomeScreen } from '../screens/settings/SettingsHomeScreen';
 import { ShopDetailsScreen } from '../screens/settings/ShopDetailsScreen';
 import { BackupRestoreScreen } from '../screens/settings/BackupRestoreScreen';
 import { BarcodeScannerModal } from '../screens/modals/BarcodeScannerModal';
+import { StartupScreen } from '../screens/StartupScreen';
 
 const RootStack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -87,6 +89,7 @@ const SettingsNavigator = () => (
 
 const MainTabNavigator = () => {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -97,8 +100,8 @@ const MainTabNavigator = () => {
         tabBarStyle: {
           backgroundColor: theme.cardBackground,
           borderTopColor: theme.border,
-          height: 60,
-          paddingBottom: 8,
+          height: 60 + insets.bottom,
+          paddingBottom: 8 + insets.bottom,
           paddingTop: 4,
         },
       }}
@@ -149,7 +152,8 @@ const MainTabNavigator = () => {
 
 export const AppNavigator = () => {
   return (
-    <RootStack.Navigator screenOptions={{ headerShown: false }}>
+    <RootStack.Navigator screenOptions={{ headerShown: false }} initialRouteName="Startup">
+      <RootStack.Screen name="Startup" component={StartupScreen} />
       <RootStack.Screen name="MainTabs" component={MainTabNavigator} />
       <RootStack.Screen
         name="BarcodeScanner"
