@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Alert, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Share } from 'react-native';
 import { useTheme } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { exportDatabaseJSON, importDatabaseJSON } from '../../data/database/backup';
 import { Typography, Spacing, Radii } from '../../theme/tokens';
 import { ListGroup } from '../../components/ui/ListGroup';
@@ -9,6 +10,7 @@ import { Download, Upload, Copy, CheckCircle } from 'lucide-react-native';
 
 export const BackupRestoreScreen = ({ navigation }: any) => {
   const { theme } = useTheme();
+  const { showConfirm, showSuccess, showError, showWarning } = useAlert();
 
   const [exportJson, setExportJson] = useState('');
   const [importJsonText, setImportJsonText] = useState('');
@@ -17,7 +19,7 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
   const handleGenerateBackup = () => {
     const json = exportDatabaseJSON();
     setExportJson(json);
-    Alert.alert('Backup Generated', 'JSON snapshot generated. You can share or copy this data backup.');
+    showSuccess('Backup Generated', 'JSON snapshot generated. You can share or copy this data backup.');
   };
 
   const handleShareBackup = async () => {
@@ -28,36 +30,31 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
         message: json,
       });
     } catch (err: any) {
-      Alert.alert('Share Error', err?.message || 'Failed to share backup');
+      showError('Share Error', err?.message || 'Failed to share backup');
     }
   };
 
   const handleRestoreBackup = async () => {
     if (!importJsonText.trim()) {
-      Alert.alert('Empty Input', 'Please paste valid backup JSON text into the restore field.');
+      showWarning('Empty Input', 'Please paste valid backup JSON text into the restore field.');
       return;
     }
 
-    Alert.alert(
-      'Confirm Restore',
-      'Restoring from JSON backup will overwrite current local database state. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Restore Now',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await importDatabaseJSON(importJsonText.trim());
-              Alert.alert('Success', 'Database restored successfully from JSON backup!');
-              setImportJsonText('');
-            } catch (err: any) {
-              Alert.alert('Restore Failed', err?.message || 'Invalid or corrupted backup JSON');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Confirm Restore',
+      message: 'Restoring from JSON backup will overwrite current local database state. Continue?',
+      confirmText: 'Restore Now',
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          await importDatabaseJSON(importJsonText.trim());
+          showSuccess('Success', 'Database restored successfully from JSON backup!');
+          setImportJsonText('');
+        } catch (err: any) {
+          showError('Restore Failed', err?.message || 'Invalid or corrupted backup JSON');
+        }
+      },
+    });
   };
 
   return (

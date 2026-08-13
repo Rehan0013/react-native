@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { salesRepo } from '../../data/repositories/salesRepo';
 import { settingsRepo } from '../../data/repositories/settingsRepo';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -14,6 +15,7 @@ import { Printer, Share2, ArrowLeft } from 'lucide-react-native';
 export const InvoicePreviewScreen = ({ route, navigation }: any) => {
   const { billId, isNewSale } = route.params || {};
   const { theme } = useTheme();
+  const { showError } = useAlert();
   useDatabaseState();
 
   const bill = salesRepo.getSaleById(billId);
@@ -35,7 +37,7 @@ export const InvoicePreviewScreen = ({ route, navigation }: any) => {
         message: `Pharmacy Invoice #${bill.billNumber}\nShop: ${settings.shopName}\nCustomer: ${bill.customerName || 'Walk-in'}\nTotal Amount: ${formatCurrency(bill.total, settings.currencySymbol)}\nDate: ${formatDate(bill.createdAt)}`,
       });
     } catch (err: any) {
-      Alert.alert('Share Error', err?.message || 'Could not share invoice');
+      showError('Share Error', err?.message || 'Could not share invoice');
     }
   };
 

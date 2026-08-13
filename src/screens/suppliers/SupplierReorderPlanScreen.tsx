@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, Alert, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { supplierOrderRepo } from '../../data/repositories/supplierOrderRepo';
@@ -18,6 +19,7 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   const { draftId, supplierId } = route.params || {};
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { showConfirm, showSuccess, showWarning, showError, showInfo } = useAlert();
   useDatabaseState();
 
   const [plan, setPlan] = useState<SupplierOrderPlan | null>(() => {
@@ -70,36 +72,35 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleDeleteDraft = () => {
-    Alert.alert(
-      'Delete Order Draft',
-      `Are you sure you want to delete "${plan.orderTitle}"? This cannot be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Draft',
-          style: 'destructive',
-          onPress: async () => {
-            await supplierOrderRepo.deleteDraft(plan.id);
-            Alert.alert('Deleted', 'Order draft removed.');
-            navigation.goBack();
-          },
-        },
-      ]
-    );
+    if (!plan) return;
+    showConfirm({
+      title: 'Delete Order Draft',
+      message: `Are you sure you want to delete "${plan.orderTitle}"? This cannot be undone.`,
+      confirmText: 'Delete Draft',
+      type: 'danger',
+      onConfirm: async () => {
+        await supplierOrderRepo.deleteDraft(plan.id);
+        showSuccess('Deleted', 'Order draft removed.', () => {
+          navigation.goBack();
+        });
+      },
+    });
   };
 
   const handleAutoFillLowStock = async () => {
+    if (!plan) return;
     const count = await supplierOrderRepo.autoAddLowStockItemsToDraft(plan.id);
     if (count > 0) {
       const refreshed = supplierOrderRepo.getDraftById(plan.id);
       if (refreshed) setPlan(refreshed);
-      Alert.alert('Auto-Filled', `Added ${count} low stock item(s) to this draft.`);
+      showSuccess('Auto-Filled', `Added ${count} low stock item(s) to this draft.`);
     } else {
-      Alert.alert('No New Items', 'All current low stock medicines are already in this draft.');
+      showInfo('No New Items', 'All current low stock medicines are already in this draft.');
     }
   };
 
   const handleAddMedicineItem = async (med: Medicine) => {
+    if (!plan) return;
     const existingIndex = plan.items.findIndex(i => i.medicineId === med.id);
     let updatedItems: SupplierOrderItem[];
 
@@ -125,8 +126,9 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleAddCustomItem = async () => {
+    if (!plan) return;
     if (!customItemName.trim()) {
-      Alert.alert('Required', 'Please enter item name.');
+      showWarning('Required', 'Please enter item name.');
       return;
     }
     const qty = parseInt(customQty) || 10;
@@ -144,6 +146,7 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const updateQuantity = async (index: number, delta: number) => {
+    if (!plan) return;
     const updatedItems = [...plan.items];
     const newQty = updatedItems[index].requestedQuantity + delta;
 
@@ -156,6 +159,7 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const togglePriority = async (index: number) => {
+    if (!plan) return;
     const updatedItems = [...plan.items];
     const current = updatedItems[index].priority;
     const next: OrderPriority = current === 'high' ? 'normal' : current === 'normal' ? 'low' : 'high';
@@ -164,12 +168,14 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const removeItem = async (index: number) => {
+    if (!plan) return;
     const updatedItems = [...plan.items];
     updatedItems.splice(index, 1);
     await handleSaveDraft({ ...plan, items: updatedItems });
   };
 
   const handleShareOrder = async () => {
+    if (!plan || !supplier) return;
     const shareText = supplierOrderRepo.formatOrderShareText(plan.id);
     try {
       await Share.share({
@@ -177,40 +183,36 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
         message: shareText,
       });
     } catch (err: any) {
-      Alert.alert('Share Error', err?.message || 'Failed to share order text');
+      showError('Share Error', err?.message || 'Failed to share order text');
     }
   };
 
   const handleConvertToStockIn = async () => {
+    if (!plan) return;
     if (plan.items.length === 0) {
-      Alert.alert('Empty Draft', 'Please add items to this draft before converting to Stock-In.');
+      showWarning('Empty Draft', 'Please add items to this draft before converting to Stock-In.');
       return;
     }
 
-    Alert.alert(
-      'Process Stock-In',
-      'Stock received? This will take you to Stock-In entry where you can edit batch numbers, quantities, and prices before adding to inventory.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Proceed to Stock-In',
-          onPress: async () => {
-            // Mark draft status as converted
-            await handleSaveDraft({ ...plan, status: 'converted' });
-            navigation.navigate('MainTabs', {
-              screen: 'Inventory',
-              params: {
-                screen: 'AddStock',
-                params: {
-                  supplierId: supplier.id,
-                  prefillItems: plan.items,
-                },
-              },
-            });
+    showConfirm({
+      title: 'Process Stock-In',
+      message: 'Stock received? This will take you to Stock-In entry where you can edit batch numbers, quantities, and prices before adding to inventory.',
+      confirmText: 'Proceed to Stock-In',
+      type: 'info',
+      onConfirm: async () => {
+        await handleSaveDraft({ ...plan, status: 'converted' });
+        navigation.navigate('MainTabs', {
+          screen: 'Inventory',
+          params: {
+            screen: 'AddStock',
+            params: {
+              supplierId: supplier.id,
+              prefillItems: plan.items,
+            },
           },
-        },
-      ]
-    );
+        });
+      },
+    });
   };
 
   return (
@@ -263,7 +265,7 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
             leftIcon={<Save size={16} color={theme.primary} />}
             onPress={() => {
               handleSaveDraft();
-              Alert.alert('Draft Saved', 'Order draft updated successfully.');
+              showSuccess('Draft Saved', 'Order draft updated successfully.');
             }}
             style={styles.gridBtn}
           />

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Switch, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Switch } from 'react-native';
 import { useTheme } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { salesRepo } from '../../data/repositories/salesRepo';
 import { SaleLineItem, PaymentMode } from '../../data/models/types';
 import { formatCurrency } from '../../utils/formatters';
@@ -13,6 +14,7 @@ import { CreditCard, CheckCircle, ShieldAlert } from 'lucide-react-native';
 export const CheckoutScreen = ({ route, navigation }: any) => {
   const { cartItems, total } = route.params || { cartItems: [], total: 0 };
   const { theme } = useTheme();
+  const { showSuccess, showError, showWarning } = useAlert();
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -27,7 +29,7 @@ export const CheckoutScreen = ({ route, navigation }: any) => {
 
   const handleCompleteSale = async () => {
     if (hasRxItems && !prescriptionAttached) {
-      Alert.alert(
+      showWarning(
         'Prescription Required',
         'This bill contains Prescription-Only (Rx) medicines. Please verify doctor prescription and enable the Rx toggle before proceeding.'
       );
@@ -45,16 +47,14 @@ export const CheckoutScreen = ({ route, navigation }: any) => {
       });
 
       setLoading(false);
-      Alert.alert('Sale Completed!', `Bill #${createdBill.billNumber} generated successfully.`, [
-        {
-          text: 'View Invoice',
-          onPress: () =>
-            navigation.replace('InvoicePreview', { billId: createdBill.id, isNewSale: true }),
-        },
-      ]);
+      showSuccess(
+        'Sale Completed!',
+        `Bill #${createdBill.billNumber} generated successfully.`,
+        () => navigation.replace('InvoicePreview', { billId: createdBill.id, isNewSale: true })
+      );
     } catch (err: any) {
       setLoading(false);
-      Alert.alert('Transaction Error', err?.message || 'Failed to complete sale bill.');
+      showError('Transaction Error', err?.message || 'Failed to complete sale bill.');
     }
   };
 

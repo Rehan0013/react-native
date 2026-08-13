@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { db } from '../../data/database/db';
 import { Typography, Spacing } from '../../theme/tokens';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
@@ -11,25 +12,21 @@ import { Store, Moon, Database, Truck, RefreshCw } from 'lucide-react-native';
 export const SettingsHomeScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
   const { theme, isDark, themePreference, toggleTheme, setThemePreference } = useTheme();
+  const { showConfirm, showSuccess } = useAlert();
   const state = useDatabaseState();
   const settings = state.settings;
 
   const handleClearData = () => {
-    Alert.alert(
-      'Clear All Local Database Data',
-      'This will erase all medicines, stock batches, bills, and history from local storage. Proceed?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Clear All Data',
-          style: 'destructive',
-          onPress: async () => {
-            await db.resetAndReseed();
-            Alert.alert('Database Cleared', 'All local shop data has been cleared.');
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Clear All Local Database Data',
+      message: 'This will erase all medicines, stock batches, bills, and history from local storage. Proceed?',
+      confirmText: 'Clear All Data',
+      type: 'danger',
+      onConfirm: async () => {
+        await db.resetAndReseed();
+        showSuccess('Database Cleared', 'All local shop data has been cleared.');
+      },
+    });
   };
 
   return (

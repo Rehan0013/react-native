@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { batchRepo } from '../../data/repositories/batchRepo';
 import { ledgerRepo } from '../../data/repositories/ledgerRepo';
@@ -16,6 +17,7 @@ import { Plus, Edit, Trash2, ArrowUpRight, ArrowDownLeft, ShieldAlert } from 'lu
 export const MedicineDetailScreen = ({ route, navigation }: any) => {
   const { medicineId } = route.params || {};
   const { theme } = useTheme();
+  const { showConfirm, showSuccess, showError, showWarning } = useAlert();
   useDatabaseState();
 
   const [activeTab, setActiveTab] = useState<'batches' | 'ledger'>('batches');
@@ -44,35 +46,31 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
   }
 
   const handleDeleteMedicine = () => {
-    Alert.alert(
-      'Delete Medicine',
-      `Are you sure you want to delete "${medicine.name}"? This will permanently remove this medicine and all its stock batches.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await medicineRepo.deleteMedicine(medicine.id);
-              Alert.alert('Deleted', `"${medicine.name}" has been deleted.`);
-              navigation.goBack();
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete medicine');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Delete Medicine',
+      message: `Are you sure you want to delete "${medicine.name}"? This will permanently remove this medicine and all its stock batches.`,
+      confirmText: 'Delete',
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          await medicineRepo.deleteMedicine(medicine.id);
+          showSuccess('Deleted', `"${medicine.name}" has been deleted.`, () => {
+            navigation.goBack();
+          });
+        } catch (err: any) {
+          showError('Error', err?.message || 'Failed to delete medicine');
+        }
+      },
+    });
   };
 
   const handleDisposeExpired = async (batch: any) => {
     try {
       await batchRepo.removeExpiredStock(batch.id, batch.quantityAvailable, 'Expired stock disposal');
       setSelectedBatchForDispose(null);
-      Alert.alert('Disposed', `Disposed ${batch.quantityAvailable} expired units from batch ${batch.batchNumber}.`);
+      showSuccess('Disposed', `Disposed ${batch.quantityAvailable} expired units from batch ${batch.batchNumber}.`);
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to dispose stock');
+      showError('Error', err?.message || 'Failed to dispose stock');
     }
   };
 
@@ -89,17 +87,17 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
   const handleSaveBatchEdit = async () => {
     if (!editingBatch) return;
     if (!editBatchNum.trim()) {
-      Alert.alert('Required', 'Please enter a batch number.');
+      showWarning('Required Field', 'Please enter a batch number.');
       return;
     }
     if (!editExpiryDate.trim()) {
-      Alert.alert('Required', 'Please enter expiry date (YYYY-MM-DD).');
+      showWarning('Required Field', 'Please enter expiry date (YYYY-MM-DD).');
       return;
     }
 
     const newQty = parseInt(editQty);
     if (isNaN(newQty) || newQty < 0) {
-      Alert.alert('Invalid Quantity', 'Please enter a valid quantity.');
+      showWarning('Invalid Quantity', 'Please enter a valid quantity.');
       return;
     }
 
@@ -114,32 +112,27 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
       });
 
       setEditingBatch(null);
-      Alert.alert('Success', 'Batch details updated successfully.');
+      showSuccess('Success', 'Batch details updated successfully.');
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to update batch');
+      showError('Error', err?.message || 'Failed to update batch');
     }
   };
 
   const handleDeleteBatch = (batch: any) => {
-    Alert.alert(
-      'Delete Batch',
-      `Are you sure you want to delete Batch #${batch.batchNumber}? This will remove its stock of ${batch.quantityAvailable} ${medicine.unit}s.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await batchRepo.deleteBatch(batch.id);
-              Alert.alert('Deleted', `Batch #${batch.batchNumber} removed.`);
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete batch');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Delete Batch',
+      message: `Are you sure you want to delete Batch #${batch.batchNumber}? This will remove its stock of ${batch.quantityAvailable} ${medicine.unit}s.`,
+      confirmText: 'Delete',
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          await batchRepo.deleteBatch(batch.id);
+          showSuccess('Deleted', `Batch #${batch.batchNumber} removed.`);
+        } catch (err: any) {
+          showError('Error', err?.message || 'Failed to delete batch');
+        }
+      },
+    });
   };
 
   return (

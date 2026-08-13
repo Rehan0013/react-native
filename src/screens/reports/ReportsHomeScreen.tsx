@@ -7,7 +7,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { Typography, Spacing } from '../../theme/tokens';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
-import { Calendar, AlertTriangle, TrendingUp, PieChart } from 'lucide-react-native';
+import { Calendar, AlertTriangle, TrendingUp, PieChart, Receipt } from 'lucide-react-native';
 
 export const ReportsHomeScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
@@ -21,7 +21,16 @@ export const ReportsHomeScreen = ({ navigation }: any) => {
         style={styles.container}
         contentContainerStyle={[styles.padding, { paddingBottom: insets.bottom + Spacing.xxxl }]}
       >
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Alerts & Analytics</Text>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>Alerts & Reports</Text>
+
+        <ListGroup header="Billing & Sales History">
+          <ListRow
+            label="All Bills & Invoices"
+            subLabel="View past customer receipts, print or share invoices"
+            leftIcon={<Receipt size={20} color={theme.primary} />}
+            onPress={() => navigation.navigate('BillHistory')}
+          />
+        </ListGroup>
 
         <ListGroup header="Inventory Alerts & Audits">
           <ListRow

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Alert, Pressable } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Pressable } from 'react-native';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { stockInRepo } from '../../data/repositories/stockInRepo';
@@ -15,6 +16,7 @@ import { ChevronRight } from 'lucide-react-native';
 export const AddStockScreen = ({ route, navigation }: any) => {
   const { medicineId: initialMedId } = route.params || {};
   const { theme } = useTheme();
+  const { showSuccess, showError, showWarning } = useAlert();
   useDatabaseState();
 
   const medicines = medicineRepo.getAllMedicines();
@@ -46,21 +48,21 @@ export const AddStockScreen = ({ route, navigation }: any) => {
 
   const handleSubmit = async () => {
     if (!selectedMed) {
-      Alert.alert('Required', 'Please select a medicine.');
+      showWarning('Required', 'Please select a medicine.');
       return;
     }
     if (!batchNumber.trim()) {
-      Alert.alert('Required', 'Please enter a batch number.');
+      showWarning('Required', 'Please enter a batch number.');
       return;
     }
     if (!expiryDate.trim()) {
-      Alert.alert('Required', 'Please enter expiry date (YYYY-MM-DD).');
+      showWarning('Required', 'Please enter expiry date (YYYY-MM-DD).');
       return;
     }
 
     const qtyNum = parseInt(quantity);
     if (isNaN(qtyNum) || qtyNum <= 0) {
-      Alert.alert('Invalid Quantity', 'Please enter a valid stock quantity.');
+      showWarning('Invalid Quantity', 'Please enter a valid stock quantity.');
       return;
     }
 
@@ -86,11 +88,13 @@ export const AddStockScreen = ({ route, navigation }: any) => {
         paymentStatus: 'paid',
       });
 
-      Alert.alert('Stock Added', `Successfully added ${qtyNum} ${selectedMed.unit}s to batch ${batchNumber.toUpperCase()}.`, [
-        { text: 'OK', onPress: () => navigation.goBack() },
-      ]);
+      showSuccess(
+        'Stock Added',
+        `Successfully added ${qtyNum} ${selectedMed.unit}s to batch ${batchNumber.toUpperCase()}.`,
+        () => navigation.goBack()
+      );
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to add stock');
+      showError('Error', err?.message || 'Failed to add stock');
     }
   };
 

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, Pressable, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { batchRepo } from '../../data/repositories/batchRepo';
 import { Medicine, Batch, SaleLineItem } from '../../data/models/types';
@@ -19,6 +20,7 @@ export type DiscountType = 'percent' | 'amount';
 export const POSCartScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const { showWarning } = useAlert();
   useDatabaseState();
 
   const [cartItems, setCartItems] = useState<SaleLineItem[]>([]);
@@ -38,7 +40,7 @@ export const POSCartScreen = ({ navigation }: any) => {
     const bestBatch = batchRepo.getBestFEFOBatch(medicine.id);
 
     if (!bestBatch) {
-      Alert.alert('Out of Stock', `No active batches with available stock found for ${medicine.name}.`);
+      showWarning('Out of Stock', `No active batches with available stock found for ${medicine.name}.`);
       return;
     }
 
@@ -49,7 +51,7 @@ export const POSCartScreen = ({ navigation }: any) => {
     if (existingIndex !== -1) {
       const existing = cartItems[existingIndex];
       if (existing.quantity + 1 > bestBatch.quantityAvailable) {
-        Alert.alert('Stock Limit', `Cannot add more than ${bestBatch.quantityAvailable} available in batch ${bestBatch.batchNumber}.`);
+        showWarning('Stock Limit', `Cannot add more than ${bestBatch.quantityAvailable} available in batch ${bestBatch.batchNumber}.`);
         return;
       }
       const updated = [...cartItems];
@@ -100,7 +102,7 @@ export const POSCartScreen = ({ navigation }: any) => {
     }
 
     if (newQty > maxQty) {
-      Alert.alert('Stock Limit', `Only ${maxQty} units available in batch ${item.batchNumber}.`);
+      showWarning('Stock Limit', `Only ${maxQty} units available in batch ${item.batchNumber}.`);
       return;
     }
 
@@ -176,29 +178,22 @@ export const POSCartScreen = ({ navigation }: any) => {
     <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Point of Sale (Billing)</Text>
-        <View style={styles.headerBtnRow}>
-          <Button
-            title="History"
-            variant="secondary"
-            size="sm"
-            leftIcon={<Receipt size={16} color={theme.primary} />}
-            onPress={() => navigation.navigate('BillHistory')}
-          />
-          <Button
-            title="Scan"
-            variant="outline"
-            size="sm"
-            leftIcon={<Barcode size={16} color={theme.primary} />}
-            onPress={() =>
-              navigation.navigate('BarcodeScanner', {
-                onScanSuccess: (medicine: Medicine) => {
-                  handleAddToCart(medicine);
-                },
-              })
-            }
-          />
-        </View>
+        <Text style={[styles.title, { color: theme.textPrimary }]} numberOfLines={1}>
+          Point of Sale
+        </Text>
+        <Button
+          title="Scan"
+          variant="outline"
+          size="sm"
+          leftIcon={<Barcode size={16} color={theme.primary} />}
+          onPress={() =>
+            navigation.navigate('BarcodeScanner', {
+              onScanSuccess: (medicine: Medicine) => {
+                handleAddToCart(medicine);
+              },
+            })
+          }
+        />
       </View>
 
       {/* Search Medicine */}

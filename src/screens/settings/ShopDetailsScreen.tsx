@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { settingsRepo } from '../../data/repositories/settingsRepo';
 import { Typography, Spacing } from '../../theme/tokens';
 import { ListGroup } from '../../components/ui/ListGroup';
@@ -8,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 
 export const ShopDetailsScreen = ({ navigation }: any) => {
   const { theme } = useTheme();
+  const { showSuccess, showError, showWarning } = useAlert();
   const state = useDatabaseState();
   const settings = state.settings;
 
@@ -25,7 +27,7 @@ export const ShopDetailsScreen = ({ navigation }: any) => {
 
   const handleSave = async () => {
     if (!shopName.trim()) {
-      Alert.alert('Required', 'Please enter shop name.');
+      showWarning('Required', 'Please enter shop name.');
       return;
     }
 
@@ -40,10 +42,11 @@ export const ShopDetailsScreen = ({ navigation }: any) => {
         expiryAlertDaysBefore: parseInt(expiryAlertDays) || 60,
       });
 
-      Alert.alert('Settings Saved', 'Shop details updated.');
-      navigation.goBack();
+      showSuccess('Settings Saved', 'Shop details updated.', () => {
+        navigation.goBack();
+      });
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save settings');
+      showError('Error', err?.message || 'Failed to save settings');
     }
   };
 

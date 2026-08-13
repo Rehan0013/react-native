@@ -67,6 +67,7 @@ const BillingNavigator = () => (
 const ReportsNavigator = () => (
   <ReportsStack.Navigator screenOptions={{ headerShown: true, animation: 'default' }}>
     <ReportsStack.Screen name="ReportsHome" component={ReportsHomeScreen} options={{ headerShown: false }} />
+    <ReportsStack.Screen name="BillHistory" component={BillHistoryScreen} options={{ title: 'All Bills & History' }} />
     <ReportsStack.Screen name="ExpiringSoon" component={ExpiringSoonScreen} options={{ title: 'Expiring Medicines' }} />
     <ReportsStack.Screen name="LowStock" component={LowStockScreen} options={{ title: 'Low Stock Report' }} />
     <ReportsStack.Screen name="SalesReport" component={SalesReportScreen} options={{ title: 'Sales Analytics' }} />

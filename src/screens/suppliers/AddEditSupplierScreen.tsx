@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { useTheme } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { Typography, Spacing } from '../../theme/tokens';
 import { ListGroup } from '../../components/ui/ListGroup';
@@ -9,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 export const AddEditSupplierScreen = ({ route, navigation }: any) => {
   const { supplierId } = route.params || {};
   const { theme } = useTheme();
+  const { showSuccess, showError, showWarning } = useAlert();
 
   const isEditing = !!supplierId;
 
@@ -37,7 +39,7 @@ export const AddEditSupplierScreen = ({ route, navigation }: any) => {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter supplier name.');
+      showWarning('Required Field', 'Please enter supplier name.');
       return;
     }
 
@@ -52,7 +54,9 @@ export const AddEditSupplierScreen = ({ route, navigation }: any) => {
           gstNumber: gstNumber.trim().toUpperCase(),
           notes: notes.trim(),
         });
-        Alert.alert('Success', 'Supplier profile updated.');
+        showSuccess('Success', 'Supplier profile updated.', () => {
+          navigation.goBack();
+        });
       } else {
         await supplierRepo.addSupplier({
           name: name.trim(),
@@ -63,11 +67,12 @@ export const AddEditSupplierScreen = ({ route, navigation }: any) => {
           gstNumber: gstNumber.trim().toUpperCase(),
           notes: notes.trim(),
         });
-        Alert.alert('Success', 'New supplier added.');
+        showSuccess('Success', 'New supplier added.', () => {
+          navigation.goBack();
+        });
       }
-      navigation.goBack();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save supplier');
+      showError('Error', err?.message || 'Failed to save supplier');
     }
   };
 

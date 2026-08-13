@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Switch, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Switch } from 'react-native';
 import { useTheme } from '../../hooks/useDatabase';
+import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { MedicineCategory, MedicineUnit } from '../../data/models/types';
 import { Typography, Spacing, Radii } from '../../theme/tokens';
@@ -11,6 +12,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 export const AddEditMedicineScreen = ({ route, navigation }: any) => {
   const { medicineId } = route.params || {};
   const { theme } = useTheme();
+  const { showConfirm, showSuccess, showError, showWarning } = useAlert();
 
   const isEditing = !!medicineId;
 
@@ -47,11 +49,11 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
 
   const handleSave = async () => {
     if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter medicine name.');
+      showWarning('Required Field', 'Please enter medicine name.');
       return;
     }
     if (!genericName.trim()) {
-      Alert.alert('Required Field', 'Please enter generic name.');
+      showWarning('Required Field', 'Please enter generic name.');
       return;
     }
 
@@ -70,7 +72,9 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
           barcode: barcode.trim(),
           requiresPrescription,
         });
-        Alert.alert('Success', 'Medicine updated successfully.');
+        showSuccess('Success', 'Medicine updated successfully.', () => {
+          navigation.goBack();
+        });
       } else {
         await medicineRepo.addMedicine({
           name: name.trim(),
@@ -85,36 +89,33 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
           barcode: barcode.trim() || Date.now().toString(),
           requiresPrescription,
         });
-        Alert.alert('Success', 'New medicine added to inventory.');
+        showSuccess('Success', 'New medicine added to inventory.', () => {
+          navigation.goBack();
+        });
       }
-      navigation.goBack();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to save medicine');
+      showError('Error', err?.message || 'Failed to save medicine');
     }
   };
 
   const handleDelete = () => {
     if (!medicineId) return;
-    Alert.alert(
-      'Delete Medicine',
-      `Are you sure you want to delete "${name}"? This will permanently remove this medicine and all its stock batches.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await medicineRepo.deleteMedicine(medicineId);
-              Alert.alert('Deleted', `"${name}" has been deleted.`);
-              navigation.popToTop();
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete medicine');
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Delete Medicine',
+      message: `Are you sure you want to delete "${name}"? This will permanently remove this medicine and all its stock batches.`,
+      confirmText: 'Delete',
+      type: 'danger',
+      onConfirm: async () => {
+        try {
+          await medicineRepo.deleteMedicine(medicineId);
+          showSuccess('Deleted', `"${name}" has been deleted.`, () => {
+            navigation.popToTop();
+          });
+        } catch (err: any) {
+          showError('Error', err?.message || 'Failed to delete medicine');
+        }
+      },
+    });
   };
 
   return (
