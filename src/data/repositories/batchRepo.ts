@@ -96,4 +96,62 @@ export const batchRepo = {
       });
     });
   },
+
+  async updateBatch(
+    batchId: string,
+    updates: Partial<Omit<Batch, 'id' | 'medicineId'>>,
+    reason?: string
+  ): Promise<Batch> {
+    let updatedBatch: Batch | undefined;
+
+    await db.runTransaction(draft => {
+      const idx = draft.batches.findIndex(b => b.id === batchId);
+      if (idx === -1) throw new Error('Batch not found');
+
+      const existingBatch = draft.batches[idx];
+      const oldQty = existingBatch.quantityAvailable;
+
+      draft.batches[idx] = {
+        ...existingBatch,
+        ...updates,
+      };
+      updatedBatch = draft.batches[idx];
+
+      const newQty = updatedBatch.quantityAvailable;
+      if (newQty !== oldQty) {
+        const delta = newQty - oldQty;
+        draft.ledger.push({
+          id: 'led_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+          medicineId: updatedBatch.medicineId,
+          batchId: updatedBatch.id,
+          changeType: 'adjustment',
+          quantityChange: delta,
+          reason: reason || `Manual batch stock edit (${delta > 0 ? '+' : ''}${delta})`,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    return updatedBatch!;
+  },
+
+  async deleteBatch(batchId: string, reason?: string): Promise<void> {
+    await db.runTransaction(draft => {
+      const batch = draft.batches.find(b => b.id === batchId);
+      if (batch) {
+        if (batch.quantityAvailable > 0) {
+          draft.ledger.push({
+            id: 'led_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+            medicineId: batch.medicineId,
+            batchId: batch.id,
+            changeType: 'adjustment',
+            quantityChange: -batch.quantityAvailable,
+            reason: reason || `Batch ${batch.batchNumber} deleted`,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+      draft.batches = draft.batches.filter(b => b.id !== batchId);
+    });
+  },
 };

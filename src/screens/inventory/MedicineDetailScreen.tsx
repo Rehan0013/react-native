@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert, TextInput } from 'react-native';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { batchRepo } from '../../data/repositories/batchRepo';
@@ -21,8 +21,17 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
   const [activeTab, setActiveTab] = useState<'batches' | 'ledger'>('batches');
   const [selectedBatchForDispose, setSelectedBatchForDispose] = useState<any>(null);
 
+  // Edit Batch state
+  const [editingBatch, setEditingBatch] = useState<any>(null);
+  const [editBatchNum, setEditBatchNum] = useState('');
+  const [editExpiryDate, setEditExpiryDate] = useState('');
+  const [editQty, setEditQty] = useState('');
+  const [editCostPrice, setEditCostPrice] = useState('');
+  const [editSellingPrice, setEditSellingPrice] = useState('');
+  const [editMrp, setEditMrp] = useState('');
+
   const medicine = medicineRepo.getMedicineById(medicineId);
-  const batches = batchRepo.getBatchesForMedicineFEFO(medicineId);
+  const batches = batchRepo.getBatchesForMedicine(medicineId);
   const ledgerEntries = ledgerRepo.getLedgerEntriesForMedicine(medicineId);
   const totalStock = medicineRepo.getTotalQuantityForMedicine(medicineId);
 
@@ -34,6 +43,29 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
     );
   }
 
+  const handleDeleteMedicine = () => {
+    Alert.alert(
+      'Delete Medicine',
+      `Are you sure you want to delete "${medicine.name}"? This will permanently remove this medicine and all its stock batches.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await medicineRepo.deleteMedicine(medicine.id);
+              Alert.alert('Deleted', `"${medicine.name}" has been deleted.`);
+              navigation.goBack();
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Failed to delete medicine');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleDisposeExpired = async (batch: any) => {
     try {
       await batchRepo.removeExpiredStock(batch.id, batch.quantityAvailable, 'Expired stock disposal');
@@ -42,6 +74,72 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to dispose stock');
     }
+  };
+
+  const handleOpenEditBatchModal = (batch: any) => {
+    setEditingBatch(batch);
+    setEditBatchNum(batch.batchNumber);
+    setEditExpiryDate(batch.expiryDate);
+    setEditQty(batch.quantityAvailable.toString());
+    setEditCostPrice(batch.costPrice.toString());
+    setEditSellingPrice(batch.sellingPrice.toString());
+    setEditMrp(batch.mrp.toString());
+  };
+
+  const handleSaveBatchEdit = async () => {
+    if (!editingBatch) return;
+    if (!editBatchNum.trim()) {
+      Alert.alert('Required', 'Please enter a batch number.');
+      return;
+    }
+    if (!editExpiryDate.trim()) {
+      Alert.alert('Required', 'Please enter expiry date (YYYY-MM-DD).');
+      return;
+    }
+
+    const newQty = parseInt(editQty);
+    if (isNaN(newQty) || newQty < 0) {
+      Alert.alert('Invalid Quantity', 'Please enter a valid quantity.');
+      return;
+    }
+
+    try {
+      await batchRepo.updateBatch(editingBatch.id, {
+        batchNumber: editBatchNum.trim().toUpperCase(),
+        expiryDate: editExpiryDate.trim(),
+        quantityAvailable: newQty,
+        costPrice: parseFloat(editCostPrice) || 0,
+        sellingPrice: parseFloat(editSellingPrice) || 0,
+        mrp: parseFloat(editMrp) || 0,
+      });
+
+      setEditingBatch(null);
+      Alert.alert('Success', 'Batch details updated successfully.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to update batch');
+    }
+  };
+
+  const handleDeleteBatch = (batch: any) => {
+    Alert.alert(
+      'Delete Batch',
+      `Are you sure you want to delete Batch #${batch.batchNumber}? This will remove its stock of ${batch.quantityAvailable} ${medicine.unit}s.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await batchRepo.deleteBatch(batch.id);
+              Alert.alert('Deleted', `Batch #${batch.batchNumber} removed.`);
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Failed to delete batch');
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -82,6 +180,13 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
             leftIcon={<Edit size={16} color={theme.primary} />}
             onPress={() => navigation.navigate('AddEditMedicine', { medicineId: medicine.id })}
             style={styles.flex1}
+          />
+          <Button
+            title="Delete"
+            variant="danger"
+            size="sm"
+            leftIcon={<Trash2 size={16} color="#FFFFFF" />}
+            onPress={handleDeleteMedicine}
           />
         </View>
       </View>
@@ -166,6 +271,26 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                     </View>
                   </View>
 
+                  {/* Batch Action Buttons */}
+                  <View style={styles.batchActionRow}>
+                    <Button
+                      title="Edit Batch"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Edit size={14} color={theme.primary} />}
+                      onPress={() => handleOpenEditBatchModal(batch)}
+                      style={styles.flex1}
+                    />
+                    <Button
+                      title="Delete Batch"
+                      variant="danger"
+                      size="sm"
+                      leftIcon={<Trash2 size={16} color="#fff" />}
+                      onPress={() => handleDeleteBatch(batch)}
+                      style={styles.flex1}
+                    />
+                  </View>
+
                   {isExpired && (
                     <Button
                       title="Dispose Expired Stock"
@@ -173,7 +298,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                       size="sm"
                       leftIcon={<Trash2 size={14} color="#FFFFFF" />}
                       onPress={() => setSelectedBatchForDispose(batch)}
-                      style={{ marginTop: Spacing.sm }}
+                      style={{ marginTop: Spacing.xs }}
                     />
                   )}
                 </View>
@@ -207,6 +332,103 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
           )}
         </ListGroup>
       )}
+
+      {/* Edit Batch Bottom Sheet Modal */}
+      <BottomSheet
+        visible={!!editingBatch}
+        onClose={() => setEditingBatch(null)}
+        title={`Edit Batch #${editingBatch?.batchNumber || ''}`}
+      >
+        {editingBatch && (
+          <View style={styles.editBatchContainer}>
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Batch Number</Text>
+              <TextInput
+                value={editBatchNum}
+                onChangeText={setEditBatchNum}
+                placeholder="e.g. BATCH-001"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                autoCapitalize="characters"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Expiry Date (YYYY-MM-DD)</Text>
+              <TextInput
+                value={editExpiryDate}
+                onChangeText={setEditExpiryDate}
+                placeholder="2026-12-31"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Stock Quantity ({medicine.unit}s)</Text>
+              <TextInput
+                value={editQty}
+                onChangeText={setEditQty}
+                keyboardType="number-pad"
+                placeholder="50"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+              />
+            </View>
+
+            <View style={styles.rowTwoInputs}>
+              <View style={[styles.inputGroup, styles.flex1]}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Cost Price (₹)</Text>
+                <TextInput
+                  value={editCostPrice}
+                  onChangeText={setEditCostPrice}
+                  keyboardType="numeric"
+                  placeholder="10.0"
+                  placeholderTextColor={theme.textTertiary}
+                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                />
+              </View>
+              <View style={[styles.inputGroup, styles.flex1]}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Selling Price (₹)</Text>
+                <TextInput
+                  value={editSellingPrice}
+                  onChangeText={setEditSellingPrice}
+                  keyboardType="numeric"
+                  placeholder="15.0"
+                  placeholderTextColor={theme.textTertiary}
+                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                />
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>MRP (₹)</Text>
+              <TextInput
+                value={editMrp}
+                onChangeText={setEditMrp}
+                keyboardType="numeric"
+                placeholder="20.0"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+              />
+            </View>
+
+            <View style={styles.modalBtnRow}>
+              <Button
+                title="Cancel"
+                variant="outline"
+                onPress={() => setEditingBatch(null)}
+                style={styles.flex1}
+              />
+              <Button
+                title="Save Changes"
+                onPress={handleSaveBatchEdit}
+                style={styles.flex1}
+              />
+            </View>
+          </View>
+        )}
+      </BottomSheet>
 
       {/* Dispose Confirmation Modal */}
       <BottomSheet
@@ -346,6 +568,32 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   modalBtnRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+  },
+  batchActionRow: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  editBatchContainer: {
+    paddingVertical: Spacing.xs,
+  },
+  inputGroup: {
+    marginBottom: Spacing.md,
+  },
+  inputLabel: {
+    ...Typography.footnote,
+    marginBottom: 4,
+  },
+  editInput: {
+    ...Typography.body,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  rowTwoInputs: {
     flexDirection: 'row',
     gap: Spacing.md,
   },

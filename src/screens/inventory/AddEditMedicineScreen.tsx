@@ -93,6 +93,30 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
     }
   };
 
+  const handleDelete = () => {
+    if (!medicineId) return;
+    Alert.alert(
+      'Delete Medicine',
+      `Are you sure you want to delete "${name}"? This will permanently remove this medicine and all its stock batches.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await medicineRepo.deleteMedicine(medicineId);
+              Alert.alert('Deleted', `"${name}" has been deleted.`);
+              navigation.popToTop();
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Failed to delete medicine');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.formPadding}>
@@ -236,6 +260,15 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
           onPress={handleSave}
           style={styles.submitBtn}
         />
+
+        {isEditing && (
+          <Button
+            title="Delete Medicine"
+            variant="danger"
+            onPress={handleDelete}
+            style={styles.deleteBtn}
+          />
+        )}
       </View>
     </ScrollView>
   );
@@ -283,5 +316,8 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     marginTop: Spacing.xl,
+  },
+  deleteBtn: {
+    marginTop: Spacing.md,
   },
 });
