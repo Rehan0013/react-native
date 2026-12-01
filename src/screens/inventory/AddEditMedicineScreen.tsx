@@ -1,16 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useDatabase';
 import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { MedicineCategory, MedicineUnit } from '../../data/models/types';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
 import { Button } from '../../components/ui/Button';
 import { ListGroup } from '../../components/ui/ListGroup';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
+import { FormFieldRow } from '../../components/ui/FormFieldRow';
+import { LiquidGlassSwitch } from '../../components/ui/LiquidGlassSwitch';
 
 export const AddEditMedicineScreen = ({ route, navigation }: any) => {
   const { medicineId } = route.params || {};
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { showConfirm, showSuccess, showError, showWarning } = useAlert();
 
@@ -45,7 +50,7 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
         setRequiresPrescription(existing.requiresPrescription);
       }
     }
-  }, [medicineId]);
+  }, [isEditing, medicineId]);
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -68,7 +73,7 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
           hsnCode: hsnCode.trim(),
           gstPercent: parseFloat(gstPercent) || 12,
           rackLocation: rackLocation.trim(),
-          minStockThreshold: parseInt(minStockThreshold) || 20,
+          minStockThreshold: parseInt(minStockThreshold, 10) || 20,
           barcode: barcode.trim(),
           requiresPrescription,
         });
@@ -85,7 +90,7 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
           hsnCode: hsnCode.trim(),
           gstPercent: parseFloat(gstPercent) || 12,
           rackLocation: rackLocation.trim(),
-          minStockThreshold: parseInt(minStockThreshold) || 20,
+          minStockThreshold: parseInt(minStockThreshold, 10) || 20,
           barcode: barcode.trim() || Date.now().toString(),
           requiresPrescription,
         });
@@ -119,50 +124,48 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.formPadding}>
+    <GlassBackground variant="modal">
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.formPadding,
+          {
+            paddingBottom:
+              Math.max(insets.bottom, Layout.tabBarBottomOffset) + Layout.tabBarClearance,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           {isEditing ? 'Edit Medicine' : 'Add New Medicine'}
         </Text>
 
         <ListGroup header="Basic Information">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Brand Name *</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Paracetamol 500mg"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Generic Name *</Text>
-            <TextInput
-              value={genericName}
-              onChangeText={setGenericName}
-              placeholder="e.g. Paracetamol Trihydrate"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Manufacturer</Text>
-            <TextInput
-              value={manufacturer}
-              onChangeText={setManufacturer}
-              placeholder="e.g. GSK Pharmaceuticals"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+          <FormFieldRow
+            label="Brand Name"
+            required
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Paracetamol 500mg"
+          />
+          <FormFieldRow
+            label="Generic Name"
+            required
+            value={genericName}
+            onChangeText={setGenericName}
+            placeholder="e.g. Paracetamol"
+          />
+          <FormFieldRow
+            label="Manufacturer"
+            value={manufacturer}
+            onChangeText={setManufacturer}
+            placeholder="e.g. GSK Pharma"
+          />
         </ListGroup>
 
         <ListGroup header="Form Category & Unit">
           <View style={styles.paddingGroup}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginBottom: Spacing.xs }]}>
-              Form Category
-            </Text>
+            <Text style={[styles.groupSubLabel, { color: theme.textSecondary }]}>Form Category</Text>
             <SegmentedControl
               values={[
                 { label: 'Tablet', value: 'tablet' },
@@ -174,7 +177,7 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
               onChange={setCategory as any}
             />
 
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: Spacing.md, marginBottom: Spacing.xs }]}>
+            <Text style={[styles.groupSubLabel, styles.groupSubLabelGap, { color: theme.textSecondary }]}>
               Unit Packaging
             </Text>
             <SegmentedControl
@@ -191,73 +194,56 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
         </ListGroup>
 
         <ListGroup header="Location & Inventory Rules">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Rack / Shelf Location</Text>
-            <TextInput
-              value={rackLocation}
-              onChangeText={setRackLocation}
-              placeholder="e.g. Rack A-02"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Low Stock Threshold</Text>
-            <TextInput
-              value={minStockThreshold}
-              onChangeText={setMinStockThreshold}
-              keyboardType="number-pad"
-              placeholder="20"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Barcode (Optional)</Text>
-            <TextInput
-              value={barcode}
-              onChangeText={setBarcode}
-              placeholder="e.g. 8901234567890"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+          <FormFieldRow
+            label="Rack / Shelf"
+            value={rackLocation}
+            onChangeText={setRackLocation}
+            placeholder="e.g. Rack A-02"
+          />
+          <FormFieldRow
+            label="Low Stock Limit"
+            value={minStockThreshold}
+            onChangeText={setMinStockThreshold}
+            keyboardType="number-pad"
+            placeholder="20"
+          />
+          <FormFieldRow
+            label="Barcode"
+            value={barcode}
+            onChangeText={setBarcode}
+            placeholder="e.g. 8901234567890"
+          />
         </ListGroup>
 
         <ListGroup header="GST & Prescription">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>HSN Code</Text>
-            <TextInput
-              value={hsnCode}
-              onChangeText={setHsnCode}
-              placeholder="30049060"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>GST %</Text>
-            <TextInput
-              value={gstPercent}
-              onChangeText={setGstPercent}
-              keyboardType="numeric"
-              placeholder="12"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+          <FormFieldRow
+            label="HSN Code"
+            value={hsnCode}
+            onChangeText={setHsnCode}
+            placeholder="30049060"
+          />
+          <FormFieldRow
+            label="GST %"
+            value={gstPercent}
+            onChangeText={setGstPercent}
+            keyboardType="numeric"
+            placeholder="12"
+          />
           <View style={styles.switchRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Requires Doctor Prescription (Rx)</Text>
-            <Switch
+            <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>
+              Requires Doctor Prescription (Rx)
+            </Text>
+            <LiquidGlassSwitch
               value={requiresPrescription}
               onValueChange={setRequiresPrescription}
-              trackColor={{ false: theme.inputBackground, true: theme.primary }}
+              accessibilityLabel="Requires doctor prescription"
             />
           </View>
         </ListGroup>
 
         <Button
           title={isEditing ? 'Save Changes' : 'Create Medicine'}
+          size="lg"
           onPress={handleSave}
           style={styles.submitBtn}
         />
@@ -270,8 +256,8 @@ export const AddEditMedicineScreen = ({ route, navigation }: any) => {
             style={styles.deleteBtn}
           />
         )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -281,32 +267,21 @@ const styles = StyleSheet.create({
   },
   formPadding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
   },
   title: {
     ...Typography.title1,
-    marginBottom: Spacing.md,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(60, 60, 67, 0.12)',
-  },
-  fieldLabel: {
-    ...Typography.body,
-    width: 140,
-  },
-  input: {
-    flex: 1,
-    ...Typography.body,
-    paddingVertical: 2,
-    textAlign: 'right',
+    marginBottom: Spacing.sm,
   },
   paddingGroup: {
     padding: Spacing.lg,
+  },
+  groupSubLabel: {
+    ...Typography.caption1,
+    fontWeight: '600',
+    marginBottom: Spacing.xs,
+  },
+  groupSubLabelGap: {
+    marginTop: Spacing.md,
   },
   switchRow: {
     flexDirection: 'row',
@@ -314,9 +289,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
+    gap: Spacing.md,
+  },
+  switchLabel: {
+    ...Typography.subhead,
+    fontWeight: '500',
+    flex: 1,
   },
   submitBtn: {
-    marginTop: Spacing.xl,
+    marginTop: Spacing.lg,
   },
   deleteBtn: {
     marginTop: Spacing.md,

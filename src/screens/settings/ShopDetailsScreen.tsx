@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
-import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
+import { StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDatabaseState } from '../../hooks/useDatabase';
 import { useAlert } from '../../context/AlertContext';
 import { settingsRepo } from '../../data/repositories/settingsRepo';
-import { Typography, Spacing } from '../../theme/tokens';
+import { Spacing, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
 import { ListGroup } from '../../components/ui/ListGroup';
 import { Button } from '../../components/ui/Button';
+import { FormFieldRow } from '../../components/ui/FormFieldRow';
 
 export const ShopDetailsScreen = ({ navigation }: any) => {
-  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { showSuccess, showError, showWarning } = useAlert();
   const state = useDatabaseState();
   const settings = state.settings;
@@ -38,8 +41,8 @@ export const ShopDetailsScreen = ({ navigation }: any) => {
         shopGstNumber: shopGstNumber.trim().toUpperCase(),
         shopPhone: shopPhone.trim(),
         invoicePrefix: invoicePrefix.trim(),
-        lowStockDefaultThreshold: parseInt(lowStockThreshold) || 20,
-        expiryAlertDaysBefore: parseInt(expiryAlertDays) || 60,
+        lowStockDefaultThreshold: parseInt(lowStockThreshold, 10) || 20,
+        expiryAlertDaysBefore: parseInt(expiryAlertDays, 10) || 60,
       });
 
       showSuccess('Settings Saved', 'Shop details updated.', () => {
@@ -51,79 +54,51 @@ export const ShopDetailsScreen = ({ navigation }: any) => {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.padding}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Shop & Invoice Setup</Text>
-
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.padding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <ListGroup header="Header & Invoice Details">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Shop Name</Text>
-            <TextInput
-              value={shopName}
-              onChangeText={setShopName}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Address</Text>
-            <TextInput
-              value={shopAddress}
-              onChangeText={setShopAddress}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>GST Number</Text>
-            <TextInput
-              value={shopGstNumber}
-              onChangeText={setShopGstNumber}
-              style={[styles.input, { color: theme.textPrimary }]}
-              autoCapitalize="characters"
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Phone Number</Text>
-            <TextInput
-              value={shopPhone}
-              onChangeText={setShopPhone}
-              keyboardType="phone-pad"
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Invoice Prefix</Text>
-            <TextInput
-              value={invoicePrefix}
-              onChangeText={setInvoicePrefix}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+          <FormFieldRow label="Shop Name" required value={shopName} onChangeText={setShopName} />
+          <FormFieldRow label="Address" value={shopAddress} onChangeText={setShopAddress} />
+          <FormFieldRow
+            label="GST Number"
+            value={shopGstNumber}
+            onChangeText={setShopGstNumber}
+            autoCapitalize="characters"
+          />
+          <FormFieldRow
+            label="Phone Number"
+            value={shopPhone}
+            onChangeText={setShopPhone}
+            keyboardType="phone-pad"
+          />
+          <FormFieldRow label="Invoice Prefix" value={invoicePrefix} onChangeText={setInvoicePrefix} />
         </ListGroup>
 
         <ListGroup header="Alert Thresholds">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Default Low Stock Threshold</Text>
-            <TextInput
-              value={lowStockThreshold}
-              onChangeText={setLowStockThreshold}
-              keyboardType="number-pad"
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Expiry Alert Days Before</Text>
-            <TextInput
-              value={expiryAlertDays}
-              onChangeText={setExpiryAlertDays}
-              keyboardType="number-pad"
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+          <FormFieldRow
+            label="Low Stock Default"
+            value={lowStockThreshold}
+            onChangeText={setLowStockThreshold}
+            keyboardType="number-pad"
+          />
+          <FormFieldRow
+            label="Expiry Alert Days"
+            value={expiryAlertDays}
+            onChangeText={setExpiryAlertDays}
+            keyboardType="number-pad"
+          />
         </ListGroup>
 
-        <Button title="Save Shop Settings" onPress={handleSave} style={styles.saveBtn} />
-      </View>
-    </ScrollView>
+        <Button title="Save Shop Settings" size="lg" onPress={handleSave} style={styles.saveBtn} />
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -133,31 +108,8 @@ const styles = StyleSheet.create({
   },
   padding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-  },
-  title: {
-    ...Typography.title1,
-    marginBottom: Spacing.md,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(60, 60, 67, 0.12)',
-  },
-  fieldLabel: {
-    ...Typography.body,
-    width: 140,
-  },
-  input: {
-    flex: 1,
-    ...Typography.body,
-    paddingVertical: 2,
-    textAlign: 'right',
   },
   saveBtn: {
-    marginTop: Spacing.xl,
+    marginTop: Spacing.lg,
   },
 });

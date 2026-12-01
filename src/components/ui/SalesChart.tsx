@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Rect, Text as SvgText, Line, Path } from 'react-native-svg';
-import { useTheme } from '../../hooks/useDatabase';
+import Svg, { Rect, Text as SvgText, Line } from 'react-native-svg';
+import { useTheme } from '../../theme/ThemeContext';
 import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { GlassSurface } from './GlassSurface';
 
 interface ChartDataPoint {
   displayDate: string;
@@ -13,118 +14,165 @@ interface ChartDataPoint {
 interface SalesChartProps {
   data: ChartDataPoint[];
   height?: number;
+  currencySymbol?: string;
 }
 
-export const SalesChart: React.FC<SalesChartProps> = ({ data, height = 180 }) => {
+/**
+ * Single-series flat bar chart following app-screens chart rules:
+ * one data hue, solid gridlines, clear Y scale (0 to rounded max), tabular labels.
+ */
+export const SalesChart: React.FC<SalesChartProps> = ({
+  data,
+  height = 200,
+  currencySymbol = '₹',
+}) => {
   const { theme } = useTheme();
 
   if (!data || data.length === 0) {
     return (
-      <View style={[styles.emptyContainer, { backgroundColor: theme.cardBackground, height }]}>
+      <GlassSurface variant="regular" radius={Radii.md} contentStyle={[styles.emptyContainer, { height }]}>
         <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No sales data available</Text>
-      </View>
+      </GlassSurface>
     );
   }
 
-  const maxRevenue = Math.max(...data.map(d => d.revenue), 100);
+  const rawMax = Math.max(...data.map(d => d.revenue), 100);
+  const niceStep = Math.pow(10, Math.floor(Math.log10(rawMax))) || 10;
+  const maxRevenue = Math.ceil(rawMax / niceStep) * niceStep;
+  const midRevenue = Math.round(maxRevenue / 2);
+
   const chartWidth = 320;
-  const chartHeight = height - 40;
-  const barWidth = Math.max(16, (chartWidth - 40) / data.length - 12);
+  const topPad = 14;
+  const plotBottom = height - 28;
+  const plotLeft = 42;
+  const plotRight = chartWidth - 8;
+  const plotHeight = plotBottom - topPad;
+  const step = (plotRight - plotLeft) / data.length;
+  const barWidth = Math.max(16, step - 12);
+
+  const totalRevenue = data.reduce((sum, d) => sum + d.revenue, 0);
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-      <Text style={[styles.chartTitle, { color: theme.textPrimary }]}>7-Day Sales Trend ({theme.primary === '#007AFF' ? '₹' : '₹'})</Text>
+    <GlassSurface variant="regular" radius={Radii.md} style={styles.cardWrap} contentStyle={styles.card}>
+      <View style={styles.headerRow}>
+        <Text style={[styles.chartTitle, { color: theme.textPrimary }]}>7-day revenue</Text>
+        <Text style={[styles.unitBadge, { color: theme.textSecondary }]}>
+          Total {currencySymbol}{Math.round(totalRevenue).toLocaleString()}
+        </Text>
+      </View>
+
       <View style={styles.svgWrapper}>
         <Svg width="100%" height={height} viewBox={`0 0 ${chartWidth} ${height}`}>
-          {/* Horizontal Grid lines */}
+          {/* Top tick */}
           <Line
-            x1="30"
-            y1={chartHeight * 0.25}
-            x2={chartWidth - 10}
-            y2={chartHeight * 0.25}
+            x1={plotLeft}
+            y1={topPad}
+            x2={plotRight}
+            y2={topPad}
             stroke={theme.divider}
-            strokeDasharray="4 4"
-          />
-          <Line
-            x1="30"
-            y1={chartHeight * 0.65}
-            x2={chartWidth - 10}
-            y2={chartHeight * 0.65}
-            stroke={theme.divider}
-            strokeDasharray="4 4"
-          />
-          <Line
-            x1="30"
-            y1={chartHeight}
-            x2={chartWidth - 10}
-            y2={chartHeight}
-            stroke={theme.border}
             strokeWidth="1"
           />
+          <SvgText
+            x={plotLeft - 6}
+            y={topPad + 4}
+            fontSize="10"
+            fill={theme.textTertiary}
+            textAnchor="end"
+          >
+            {`${currencySymbol}${maxRevenue}`}
+          </SvgText>
 
-          {/* Bar Charts */}
+          {/* Mid tick */}
+          <Line
+            x1={plotLeft}
+            y1={topPad + plotHeight * 0.5}
+            x2={plotRight}
+            y2={topPad + plotHeight * 0.5}
+            stroke={theme.divider}
+            strokeWidth="1"
+          />
+          <SvgText
+            x={plotLeft - 6}
+            y={topPad + plotHeight * 0.5 + 4}
+            fontSize="10"
+            fill={theme.textTertiary}
+            textAnchor="end"
+          >
+            {`${currencySymbol}${midRevenue}`}
+          </SvgText>
+
+          {/* Baseline 0 */}
+          <Line
+            x1={plotLeft}
+            y1={plotBottom}
+            x2={plotRight}
+            y2={plotBottom}
+            stroke={theme.border}
+            strokeWidth="1.5"
+          />
+          <SvgText
+            x={plotLeft - 6}
+            y={plotBottom + 3}
+            fontSize="10"
+            fill={theme.textTertiary}
+            textAnchor="end"
+          >
+            0
+          </SvgText>
+
           {data.map((item, index) => {
-            const step = (chartWidth - 50) / data.length;
-            const x = 40 + index * step;
-            const barHeight = (item.revenue / maxRevenue) * (chartHeight - 20);
-            const y = chartHeight - barHeight;
+            const x = plotLeft + index * step + (step - barWidth) / 2;
+            const barHeight = item.revenue > 0 ? Math.max((item.revenue / maxRevenue) * plotHeight, 4) : 2;
+            const y = plotBottom - barHeight;
 
             return (
               <React.Fragment key={index}>
-                {/* Flat color bar - No gradients */}
                 <Rect
                   x={x}
                   y={y}
                   width={barWidth}
-                  height={Math.max(barHeight, 4)}
-                  rx={4}
-                  fill={theme.primary}
-                  opacity={item.revenue > 0 ? 1 : 0.2}
+                  height={barHeight}
+                  rx={3}
+                  fill={item.revenue > 0 ? theme.primary : theme.border}
                 />
 
-                {/* X-Axis Date Labels */}
                 <SvgText
                   x={x + barWidth / 2}
-                  y={chartHeight + 18}
+                  y={plotBottom + 16}
                   fontSize="10"
                   fill={theme.textSecondary}
                   textAnchor="middle"
                 >
                   {item.displayDate}
                 </SvgText>
-
-                {/* Revenue label over bar */}
-                {item.revenue > 0 && (
-                  <SvgText
-                    x={x + barWidth / 2}
-                    y={y - 4}
-                    fontSize="9"
-                    fontWeight="600"
-                    fill={theme.textPrimary}
-                    textAnchor="middle"
-                  >
-                    {`₹${Math.round(item.revenue)}`}
-                  </SvgText>
-                )}
               </React.Fragment>
             );
           })}
         </Svg>
       </View>
-    </View>
+    </GlassSurface>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: Radii.md,
-    padding: Spacing.md,
+  cardWrap: {
     marginVertical: Spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
+  },
+  card: {
+    padding: Spacing.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.sm,
   },
   chartTitle: {
     ...Typography.headline,
-    marginBottom: Spacing.sm,
+  },
+  unitBadge: {
+    ...Typography.footnote,
+    ...Typography.tabular,
   },
   svgWrapper: {
     alignItems: 'center',
@@ -133,7 +181,6 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radii.md,
     marginVertical: Spacing.md,
   },
   emptyText: {

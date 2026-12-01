@@ -1,15 +1,24 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable } from 'react-native';
+import { View, Text, StyleSheet, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { salesRepo } from '../../data/repositories/salesRepo';
-import { SaleBill } from '../../data/models/types';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
+import { GlassFilterBar } from '../../components/ui/GlassFilterBar';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
-import { Receipt, TrendingUp, Filter } from 'lucide-react-native';
+import { Receipt } from 'lucide-react-native';
+
+const PAYMENT_FILTERS = [
+  { label: 'All modes', value: 'all' },
+  { label: 'UPI', value: 'upi' },
+  { label: 'Cash', value: 'cash' },
+  { label: 'Card', value: 'card' },
+];
 
 export const BillHistoryScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
@@ -20,8 +29,6 @@ export const BillHistoryScreen = ({ navigation }: any) => {
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'cash' | 'upi' | 'card'>('all');
 
   const allSales = salesRepo.getAllSales();
-
-  // Metrics
   const totalRevenue = allSales.reduce((sum, b) => sum + b.total, 0);
   const totalBillsCount = allSales.length;
 
@@ -34,75 +41,54 @@ export const BillHistoryScreen = ({ navigation }: any) => {
       (bill.customerPhone && bill.customerPhone.includes(q));
 
     const matchesFilter =
-      selectedFilter === 'all' ||
-      bill.paymentMode.toLowerCase() === selectedFilter;
+      selectedFilter === 'all' || bill.paymentMode.toLowerCase() === selectedFilter;
 
     return matchesSearch && matchesFilter;
   });
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <GlassBackground>
       <FlatList
         data={filteredSales}
         keyExtractor={item => item.id}
-        contentContainerStyle={[styles.listPadding, { paddingBottom: insets.bottom + Spacing.xl }]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.listPadding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
         ListHeaderComponent={
           <View>
-            <Text style={[styles.title, { color: theme.textPrimary }]}>All Sales Bills ({totalBillsCount})</Text>
-
-            {/* Overall Revenue Summary Card */}
-            <View style={[styles.kpiCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-              <View style={styles.kpiHeader}>
-                <TrendingUp size={20} color={theme.success} />
-                <Text style={[styles.kpiTitle, { color: theme.textSecondary }]}>Total All-Time Billing Revenue</Text>
-              </View>
+            <GlassSurface variant="regular" radius={Radii.md} style={styles.kpiWrap} contentStyle={styles.kpiCard}>
+              <Text style={[styles.kpiTitle, { color: theme.textSecondary }]}>
+                All-time billing revenue
+              </Text>
               <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
                 {formatCurrency(totalRevenue, state.settings.currencySymbol)}
               </Text>
-              <Text style={[styles.kpiSub, { color: theme.textTertiary }]}>{totalBillsCount} total sales recorded</Text>
-            </View>
+              <Text style={[styles.kpiSub, { color: theme.textTertiary }]}>
+                {totalBillsCount} total bills recorded
+              </Text>
+            </GlassSurface>
 
-            {/* Search */}
-            <View style={styles.searchBox}>
-              <SearchBar
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Search by bill #, customer, phone..."
-              />
-            </View>
+            <SearchBar
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search by bill #, customer, phone..."
+            />
 
-            {/* Payment Mode Filter Chips */}
-            <View style={styles.filterRow}>
-              {(['all', 'cash', 'upi', 'card'] as const).map(mode => (
-                <Pressable
-                  key={mode}
-                  onPress={() => setSelectedFilter(mode)}
-                  style={[
-                    styles.filterChip,
-                    {
-                      backgroundColor: selectedFilter === mode ? theme.primary : theme.inputBackground,
-                      borderColor: selectedFilter === mode ? theme.primary : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: selectedFilter === mode ? '#FFFFFF' : theme.textPrimary },
-                    ]}
-                  >
-                    {mode.toUpperCase()}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <GlassFilterBar
+              options={PAYMENT_FILTERS}
+              selectedValue={selectedFilter}
+              onChange={val => setSelectedFilter(val as any)}
+              style={styles.filterBar}
+            />
           </View>
         }
         renderItem={({ item }) => (
           <ListGroup style={styles.cardMargin}>
             <ListRow
               label={`Bill #${item.billNumber}`}
-              subLabel={`${item.customerName || 'Walk-in Customer'} • ${item.items.length} item(s) • ${formatDate(item.createdAt, 'dd MMM yyyy, hh:mm a')}`}
+              subLabel={`${item.customerName || 'Walk-in'} • ${item.items.length} item(s) • ${formatDate(item.createdAt, 'dd MMM, hh:mm a')}`}
               value={formatCurrency(item.total, state.settings.currencySymbol)}
               accessoryRight={<Badge label={item.paymentMode.toUpperCase()} variant="info" size="sm" />}
               onPress={() => navigation.navigate('InvoicePreview', { billId: item.id })}
@@ -110,70 +96,46 @@ export const BillHistoryScreen = ({ navigation }: any) => {
           </ListGroup>
         )}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Receipt size={48} color={theme.textTertiary} />
-            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Sales Bills Recorded</Text>
-            <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-              Counter bills created in Point of Sale will automatically be saved and listed here.
+          <GlassSurface variant="regular" radius={Radii.md} contentStyle={styles.emptyBox}>
+            <Receipt size={32} color={theme.textTertiary} />
+            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+              No sales bills recorded
             </Text>
-          </View>
+            <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+              Counter bills created in Point of Sale will appear here automatically.
+            </Text>
+          </GlassSurface>
         }
       />
-    </View>
+    </GlassBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   listPadding: {
     padding: Spacing.lg,
   },
-  title: {
-    ...Typography.title1,
+  kpiWrap: {
     marginBottom: Spacing.md,
   },
   kpiCard: {
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: Spacing.md,
-  },
-  kpiHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: 4,
+    padding: Spacing.lg,
   },
   kpiTitle: {
     ...Typography.footnote,
+    fontWeight: '500',
   },
   kpiValue: {
-    ...Typography.title1,
+    ...Typography.largeTitle,
+    ...Typography.tabular,
+    marginTop: 4,
   },
   kpiSub: {
     ...Typography.caption1,
     marginTop: 2,
   },
-  searchBox: {
+  filterBar: {
     marginBottom: Spacing.xs,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-    marginBottom: Spacing.md,
-    marginTop: Spacing.xs,
-  },
-  filterChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
-    borderRadius: Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  chipText: {
-    ...Typography.caption1,
-    fontWeight: '600',
   },
   cardMargin: {
     marginVertical: Spacing.xs,
@@ -181,7 +143,9 @@ const styles = StyleSheet.create({
   emptyBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.xxxl * 2,
+    paddingVertical: Spacing.xxxl,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.md,
   },
   emptyTitle: {
     ...Typography.headline,
@@ -191,6 +155,5 @@ const styles = StyleSheet.create({
     ...Typography.footnote,
     textAlign: 'center',
     marginTop: Spacing.xs,
-    paddingHorizontal: Spacing.xl,
   },
 });

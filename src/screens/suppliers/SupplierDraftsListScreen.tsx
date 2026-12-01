@@ -1,16 +1,17 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { supplierOrderRepo } from '../../data/repositories/supplierOrderRepo';
-import { SupplierOrderPlan } from '../../data/models/types';
 import { formatDate } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { Button } from '../../components/ui/Button';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
-import { Plus, ShoppingBag, FileText, CheckCircle2 } from 'lucide-react-native';
+import { Plus, ShoppingBag } from 'lucide-react-native';
 
 export const SupplierDraftsListScreen = ({ route, navigation }: any) => {
   const { supplierId } = route.params || {};
@@ -28,23 +29,28 @@ export const SupplierDraftsListScreen = ({ route, navigation }: any) => {
 
   if (!supplier) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <Text style={{ color: theme.textPrimary, padding: 20 }}>Supplier not found.</Text>
-      </View>
+      <GlassBackground>
+        <View style={styles.emptyCenter}>
+          <Text style={[styles.notFoundText, { color: theme.textPrimary }]}>Supplier not found.</Text>
+        </View>
+      </GlassBackground>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <GlassBackground>
       <FlatList
         data={drafts}
         keyExtractor={item => item.id}
-        contentContainerStyle={[styles.listPadding, { paddingBottom: insets.bottom + Spacing.xxxl }]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.listPadding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
         ListHeaderComponent={
           <View style={styles.headerBox}>
             <View style={styles.rowBetween}>
               <View style={styles.flex1}>
-                <Text style={[styles.title, { color: theme.textPrimary }]}>Order Drafts</Text>
                 <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
                   Distributor: {supplier.name}
                 </Text>
@@ -62,21 +68,23 @@ export const SupplierDraftsListScreen = ({ route, navigation }: any) => {
           <ListGroup style={styles.cardMargin}>
             <ListRow
               label={item.orderTitle}
-              subLabel={`${item.items.length} item(s) • Last updated ${formatDate(item.updatedAt, 'dd MMM yyyy, hh:mm a')}`}
+              subLabel={`${item.items.length} item(s) • Updated ${formatDate(item.updatedAt, 'dd MMM, hh:mm a')}`}
               accessoryRight={
                 <Badge
-                  label={item.status === 'converted' ? 'STOCK-IN COMPLETE' : 'DRAFT'}
+                  label={item.status === 'converted' ? 'STOCK-IN DONE' : 'DRAFT'}
                   variant={item.status === 'converted' ? 'success' : 'info'}
                   size="sm"
                 />
               }
-              onPress={() => navigation.navigate('SupplierReorderPlan', { draftId: item.id, supplierId })}
+              onPress={() =>
+                navigation.navigate('SupplierReorderPlan', { draftId: item.id, supplierId })
+              }
             />
           </ListGroup>
         )}
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <ShoppingBag size={48} color={theme.textTertiary} />
+          <GlassSurface variant="subtle" radius={Radii.xl} contentStyle={styles.emptyBox}>
+            <ShoppingBag size={40} color={theme.textTertiary} />
             <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Saved Drafts Yet</Text>
             <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
               Create purchase order drafts for {supplier.name} to plan next stock orders.
@@ -85,39 +93,43 @@ export const SupplierDraftsListScreen = ({ route, navigation }: any) => {
               title="Create First Order Draft"
               leftIcon={<Plus size={18} color="#FFFFFF" />}
               onPress={handleCreateNewDraft}
-              style={{ marginTop: Spacing.md }}
+              style={styles.createFirstBtn}
             />
-          </View>
+          </GlassSurface>
         }
       />
-    </View>
+    </GlassBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  emptyCenter: {
     flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  notFoundText: {
+    ...Typography.headline,
+    padding: Spacing.lg,
   },
   listPadding: {
     padding: Spacing.lg,
   },
   headerBox: {
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   flex1: {
     flex: 1,
   },
-  title: {
-    ...Typography.title1,
-  },
   subtitle: {
     ...Typography.footnote,
-    marginTop: 2,
+    fontWeight: '500',
   },
   cardMargin: {
     marginVertical: Spacing.xs,
@@ -125,7 +137,9 @@ const styles = StyleSheet.create({
   emptyBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: Spacing.xxxl * 2,
+    paddingVertical: Spacing.xxxl,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.lg,
   },
   emptyTitle: {
     ...Typography.headline,
@@ -135,6 +149,8 @@ const styles = StyleSheet.create({
     ...Typography.footnote,
     textAlign: 'center',
     marginTop: Spacing.xs,
-    paddingHorizontal: Spacing.xl,
+  },
+  createFirstBtn: {
+    marginTop: Spacing.lg,
   },
 });

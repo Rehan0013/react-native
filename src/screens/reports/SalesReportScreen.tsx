@@ -1,58 +1,66 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { salesRepo } from '../../data/repositories/salesRepo';
 import { formatCurrency } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { SalesChart } from '../../components/ui/SalesChart';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
-import { TrendingUp, ShoppingBag, DollarSign } from 'lucide-react-native';
 
-export const SalesReportScreen = ({ navigation }: any) => {
+export const SalesReportScreen = () => {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  useDatabaseState();
+  const state = useDatabaseState();
 
   const trendData = salesRepo.getSalesRangeSummary(7);
   const totalPeriodRevenue = trendData.reduce((sum, d) => sum + d.revenue, 0);
   const totalPeriodBills = trendData.reduce((sum, d) => sum + d.billsCount, 0);
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.padding}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Sales Performance</Text>
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.padding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Revenue analytics and daily bill counters.
+          7-day revenue analytics and daily bill counters.
         </Text>
 
-        {/* Overview KPI Row */}
         <View style={styles.kpiRow}>
-          <View style={[styles.kpiCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <GlassSurface variant="elevated" radius={Radii.lg} style={styles.kpiWrap} contentStyle={styles.kpiCard}>
             <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>7-Day Revenue</Text>
-            <Text style={[styles.kpiVal, { color: theme.primary }]}>{formatCurrency(totalPeriodRevenue)}</Text>
-          </View>
+            <Text style={[styles.kpiVal, { color: theme.primary }]}>
+              {formatCurrency(totalPeriodRevenue, state.settings.currencySymbol)}
+            </Text>
+          </GlassSurface>
 
-          <View style={[styles.kpiCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+          <GlassSurface variant="elevated" radius={Radii.lg} style={styles.kpiWrap} contentStyle={styles.kpiCard}>
             <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Total Bills</Text>
             <Text style={[styles.kpiVal, { color: theme.textPrimary }]}>{totalPeriodBills}</Text>
-          </View>
+          </GlassSurface>
         </View>
 
-        {/* Flat SVG Chart */}
-        <SalesChart data={trendData} height={200} />
+        <SalesChart data={trendData} height={206} currencySymbol={state.settings.currencySymbol} />
 
-        {/* Daily Breakdown List */}
         <ListGroup header="Daily Revenue Breakdown">
           {trendData.map((item, idx) => (
             <ListRow
               key={idx}
               label={item.displayDate}
               subLabel={`${item.billsCount} counter bill(s)`}
-              value={formatCurrency(item.revenue)}
+              value={formatCurrency(item.revenue, state.settings.currencySymbol)}
             />
           ))}
         </ListGroup>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -62,32 +70,29 @@ const styles = StyleSheet.create({
   },
   padding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-  },
-  title: {
-    ...Typography.title1,
   },
   subtitle: {
     ...Typography.footnote,
-    marginTop: 4,
     marginBottom: Spacing.md,
   },
   kpiRow: {
     flexDirection: 'row',
     gap: Spacing.md,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  kpiWrap: {
+    flex: 1,
   },
   kpiCard: {
-    flex: 1,
-    padding: Spacing.md,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md + 2,
   },
   kpiLabel: {
-    ...Typography.footnote,
+    ...Typography.caption1,
+    fontWeight: '600',
   },
   kpiVal: {
     ...Typography.title2,
+    ...Typography.tabular,
     marginTop: 4,
   },
 });

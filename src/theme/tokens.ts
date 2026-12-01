@@ -1,81 +1,121 @@
 export interface ThemeColors {
   primary: string;
   primaryLight: string;
-  background: string; // Screen background (grouped inset light gray or pure dark)
-  cardBackground: string; // Grouped row / card background (white or near-black)
+  accentSecondary: string;
+  accentSecondaryLight: string;
+  background: string;
+  cardBackground: string;
+  surfaceSubtle: string;
   modalBackground: string;
   textPrimary: string;
   textSecondary: string;
   textTertiary: string;
   border: string;
   divider: string;
-  
-  // Semantic status colors (flat)
-  success: string; // In Stock
+
+  // Semantic status colors (used only on data & alerts)
+  success: string;
   successLight: string;
-  warning: string; // Low Stock
+  warning: string;
   warningLight: string;
-  danger: string; // Expired / Out of stock
+  danger: string;
   dangerLight: string;
   info: string;
   infoLight: string;
 
-  // iOS standard colors
+  // Control tokens
   segmentedBackground: string;
   segmentedActiveBackground: string;
   inputBackground: string;
+
+  // Floating Liquid Glass tokens (strictly for floating dock, sheets & overlays)
+  glassCanvasBase: string;
+  glassSurfaceFloating: string;
+  glassSurfaceSolidFallback: string;
+  glassSpecularTop: string;
+  glassOuterBorder: string;
+  glassTabDock: string;
+  glassTabLens: string;
+  glassScrim: string;
+  shadowColor: string;
 }
 
 export const LightThemeColors: ThemeColors = {
-  primary: '#007AFF',
-  primaryLight: '#E5F1FF',
-  background: '#F2F2F7',
+  primary: '#0B63E5',
+  primaryLight: '#E8F1FD',
+  accentSecondary: '#0F766E',
+  accentSecondaryLight: '#E6F4F1',
+  background: '#F4F6F9',
   cardBackground: '#FFFFFF',
-  modalBackground: '#FFFFFF',
-  textPrimary: '#000000',
-  textSecondary: '#6C6C70',
-  textTertiary: '#8E8E93',
-  border: '#D1D1D6',
-  divider: 'rgba(60, 60, 67, 0.12)',
+  surfaceSubtle: '#ECEFF4',
+  modalBackground: '#F4F6F9',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textTertiary: '#64748B',
+  border: '#E1E6EE',
+  divider: '#E6EAF0',
 
-  success: '#34C759',
-  successLight: '#EAFCEB',
-  warning: '#FF9500',
-  warningLight: '#FFF4E5',
-  danger: '#FF3B30',
-  dangerLight: '#FFEBEA',
-  info: '#5856D6',
-  infoLight: '#F0EFFE',
+  success: '#15803D',
+  successLight: '#DCFCE7',
+  warning: '#B45309',
+  warningLight: '#FEF3C7',
+  danger: '#BE123C',
+  dangerLight: '#FFE4E6',
+  info: '#0369A1',
+  infoLight: '#E0F2FE',
 
-  segmentedBackground: '#E3E3E8',
+  segmentedBackground: '#E9EDF3',
   segmentedActiveBackground: '#FFFFFF',
-  inputBackground: '#7676801F',
+  inputBackground: '#ECEFF4',
+
+  glassCanvasBase: '#F4F6F9',
+  glassSurfaceFloating: 'rgba(255, 255, 255, 0.92)',
+  glassSurfaceSolidFallback: '#FFFFFF',
+  glassSpecularTop: '#FFFFFF',
+  glassOuterBorder: 'rgba(15, 23, 42, 0.09)',
+  glassTabDock: 'rgba(255, 255, 255, 0.92)',
+  glassTabLens: 'rgba(15, 23, 42, 0.065)',
+  glassScrim: 'rgba(15, 23, 42, 0.42)',
+  shadowColor: '#0F172A',
 };
 
 export const DarkThemeColors: ThemeColors = {
-  primary: '#0A84FF',
-  primaryLight: '#153A66',
-  background: '#121212',
-  cardBackground: '#1C1C1E',
-  modalBackground: '#2C2C2E',
-  textPrimary: '#FFFFFF',
-  textSecondary: '#EBEBF599',
-  textTertiary: '#EBEBF54D',
-  border: '#38383A',
-  divider: 'rgba(84, 84, 88, 0.65)',
+  primary: '#3B82F6',
+  primaryLight: '#17253D',
+  accentSecondary: '#2DD4BF',
+  accentSecondaryLight: '#112928',
+  background: '#0B0E14',
+  cardBackground: '#141923',
+  surfaceSubtle: '#1B2230',
+  modalBackground: '#10141D',
+  textPrimary: '#F1F5F9',
+  textSecondary: '#94A3B8',
+  textTertiary: '#64748B',
+  border: '#232B3A',
+  divider: '#1F2735',
 
-  success: '#30D158',
-  successLight: '#0E3B19',
-  warning: '#FF9F0A',
-  warningLight: '#3D2705',
-  danger: '#FF453A',
-  dangerLight: '#3E1311',
-  info: '#5E5CE6',
-  infoLight: '#1C1A3A',
+  success: '#4ADE80',
+  successLight: '#12291C',
+  warning: '#FBBF24',
+  warningLight: '#2B210E',
+  danger: '#FB7185',
+  dangerLight: '#2E141C',
+  info: '#38BDF8',
+  infoLight: '#102433',
 
-  segmentedBackground: '#1C1C1E',
-  segmentedActiveBackground: '#2C2C2E',
-  inputBackground: '#7676803D',
+  segmentedBackground: '#1A202C',
+  segmentedActiveBackground: '#263042',
+  inputBackground: '#1B2230',
+
+  glassCanvasBase: '#0B0E14',
+  glassSurfaceFloating: 'rgba(22, 28, 39, 0.94)',
+  glassSurfaceSolidFallback: '#161C27',
+  glassSpecularTop: 'rgba(255, 255, 255, 0.14)',
+  glassOuterBorder: 'rgba(255, 255, 255, 0.10)',
+  glassTabDock: 'rgba(20, 26, 36, 0.94)',
+  glassTabLens: 'rgba(255, 255, 255, 0.09)',
+  glassScrim: 'rgba(0, 0, 0, 0.68)',
+  shadowColor: '#000000',
 };
 
 export const Spacing = {
@@ -88,79 +128,91 @@ export const Spacing = {
   xxxl: 32,
 };
 
+export const Layout = {
+  tabBarHeight: 58,
+  tabBarBottomOffset: 10,
+  tabBarClearance: 108,
+  minTouchTarget: 44,
+};
+
 export const Radii = {
   xs: 4,
   sm: 8,
-  md: 12, // iOS standard card corner
-  lg: 16,
+  md: 12,
+  lg: 14,
+  xl: 18,
+  dock: 28,
   pill: 9999,
 };
 
 export const Typography = {
   largeTitle: {
-    fontSize: 34,
-    fontWeight: '700' as const,
-    letterSpacing: 0.37,
-    lineHeight: 41,
-  },
-  title1: {
     fontSize: 28,
     fontWeight: '700' as const,
-    letterSpacing: 0.36,
+    letterSpacing: -0.5,
     lineHeight: 34,
   },
-  title2: {
-    fontSize: 22,
-    fontWeight: '600' as const,
-    letterSpacing: 0.35,
-    lineHeight: 28,
+  title1: {
+    fontSize: 24,
+    fontWeight: '700' as const,
+    letterSpacing: -0.4,
+    lineHeight: 30,
   },
-  title3: {
+  title2: {
     fontSize: 20,
     fontWeight: '600' as const,
-    letterSpacing: 0.38,
-    lineHeight: 25,
+    letterSpacing: -0.3,
+    lineHeight: 26,
+  },
+  title3: {
+    fontSize: 18,
+    fontWeight: '600' as const,
+    letterSpacing: -0.2,
+    lineHeight: 24,
   },
   headline: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600' as const,
-    letterSpacing: -0.41,
+    letterSpacing: -0.15,
     lineHeight: 22,
   },
   body: {
-    fontSize: 17,
-    fontWeight: '400' as const,
-    letterSpacing: -0.41,
-    lineHeight: 22,
-  },
-  callout: {
-    fontSize: 16,
-    fontWeight: '400' as const,
-    letterSpacing: -0.32,
-    lineHeight: 21,
-  },
-  subhead: {
     fontSize: 15,
     fontWeight: '400' as const,
-    letterSpacing: -0.24,
+    letterSpacing: 0,
+    lineHeight: 21,
+  },
+  callout: {
+    fontSize: 15,
+    fontWeight: '400' as const,
+    letterSpacing: 0,
     lineHeight: 20,
+  },
+  subhead: {
+    fontSize: 14,
+    fontWeight: '400' as const,
+    letterSpacing: 0,
+    lineHeight: 19,
   },
   footnote: {
     fontSize: 13,
     fontWeight: '400' as const,
-    letterSpacing: -0.08,
+    letterSpacing: 0,
     lineHeight: 18,
   },
   caption1: {
     fontSize: 12,
-    fontWeight: '400' as const,
+    fontWeight: '500' as const,
     letterSpacing: 0,
     lineHeight: 16,
   },
   caption2: {
     fontSize: 11,
-    fontWeight: '400' as const,
-    letterSpacing: 0.07,
-    lineHeight: 13,
+    fontWeight: '500' as const,
+    letterSpacing: 0,
+    lineHeight: 14,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'] as ('tabular-nums')[],
   },
 };

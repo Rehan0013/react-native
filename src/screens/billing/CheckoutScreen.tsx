@@ -1,18 +1,24 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useDatabase';
 import { useAlert } from '../../context/AlertContext';
 import { salesRepo } from '../../data/repositories/salesRepo';
 import { SaleLineItem, PaymentMode } from '../../data/models/types';
 import { formatCurrency } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
-import { ListGroup, ListRow } from '../../components/ui/ListGroup';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
+import { ListGroup } from '../../components/ui/ListGroup';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Button } from '../../components/ui/Button';
-import { CreditCard, CheckCircle, ShieldAlert } from 'lucide-react-native';
+import { FormFieldRow } from '../../components/ui/FormFieldRow';
+import { LiquidGlassSwitch } from '../../components/ui/LiquidGlassSwitch';
+import { ShieldAlert } from 'lucide-react-native';
 
 export const CheckoutScreen = ({ route, navigation }: any) => {
   const { cartItems, total } = route.params || { cartItems: [], total: 0 };
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { showSuccess, showError, showWarning } = useAlert();
 
@@ -23,8 +29,10 @@ export const CheckoutScreen = ({ route, navigation }: any) => {
   const [loading, setLoading] = useState(false);
 
   const hasRxItems = cartItems.some((item: SaleLineItem) => {
-    // Check if item generic requires Rx
-    return item.medicineName.toLowerCase().includes('azithromycin') || item.medicineName.toLowerCase().includes('amoxicillin');
+    return (
+      item.medicineName.toLowerCase().includes('azithromycin') ||
+      item.medicineName.toLowerCase().includes('amoxicillin')
+    );
   });
 
   const handleCompleteSale = async () => {
@@ -59,44 +67,43 @@ export const CheckoutScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.formPadding}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Checkout & Payment</Text>
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.formPadding,
+          {
+            paddingBottom:
+              Math.max(insets.bottom, Layout.tabBarBottomOffset) + Layout.tabBarClearance,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <GlassSurface variant="regular" radius={Radii.md} style={styles.totalCardWrap} contentStyle={styles.totalCard}>
+          <Text style={[styles.totalLabel, { color: theme.textSecondary }]}>Amount payable</Text>
+          <Text style={[styles.totalValue, { color: theme.textPrimary }]}>{formatCurrency(total)}</Text>
+          <Text style={[styles.totalSub, { color: theme.textTertiary }]}>
+            {cartItems.length} line item(s)
+          </Text>
+        </GlassSurface>
 
-        {/* Amount Header */}
-        <View style={[styles.totalCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          <Text style={[styles.totalLabel, { color: theme.textSecondary }]}>Total Amount Payable</Text>
-          <Text style={[styles.totalValue, { color: theme.primary }]}>{formatCurrency(total)}</Text>
-          <Text style={[styles.totalSub, { color: theme.textTertiary }]}>{cartItems.length} line item(s)</Text>
-        </View>
-
-        {/* Customer Details */}
-        <ListGroup header="Customer Information (Optional)">
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Customer Name</Text>
-            <TextInput
-              value={customerName}
-              onChangeText={setCustomerName}
-              placeholder="e.g. Walk-in Customer"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
-          <View style={styles.fieldRow}>
-            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Phone Number</Text>
-            <TextInput
-              value={customerPhone}
-              onChangeText={setCustomerPhone}
-              keyboardType="phone-pad"
-              placeholder="e.g. 9876543210"
-              placeholderTextColor={theme.textTertiary}
-              style={[styles.input, { color: theme.textPrimary }]}
-            />
-          </View>
+        <ListGroup header="Customer information (optional)">
+          <FormFieldRow
+            label="Customer name"
+            value={customerName}
+            onChangeText={setCustomerName}
+            placeholder="Walk-in customer"
+          />
+          <FormFieldRow
+            label="Phone number"
+            value={customerPhone}
+            onChangeText={setCustomerPhone}
+            keyboardType="phone-pad"
+            placeholder="9876543210"
+          />
         </ListGroup>
 
-        {/* Payment Mode Selection */}
-        <ListGroup header="Payment Mode">
+        <ListGroup header="Payment mode">
           <View style={styles.segmentedPadding}>
             <SegmentedControl
               values={[
@@ -110,43 +117,48 @@ export const CheckoutScreen = ({ route, navigation }: any) => {
           </View>
         </ListGroup>
 
-        {/* Prescription Verification */}
-        <ListGroup header="Compliance & Prescription">
+        <ListGroup header="Compliance">
           <View style={styles.switchRow}>
             <View style={styles.flex1}>
               <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>
-                Doctor Prescription (Rx) Verified
+                Doctor prescription (Rx) verified
               </Text>
               <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
-                Mandatory for Schedule H & Rx antibiotics
+                Required for Schedule H &amp; Rx antibiotics
               </Text>
             </View>
-            <Switch
+            <LiquidGlassSwitch
               value={prescriptionAttached}
               onValueChange={setPrescriptionAttached}
-              trackColor={{ false: theme.inputBackground, true: theme.primary }}
+              accessibilityLabel="Doctor prescription verified"
             />
           </View>
         </ListGroup>
 
         {hasRxItems && !prescriptionAttached && (
-          <View style={[styles.warningBox, { backgroundColor: theme.dangerLight, borderColor: theme.danger }]}>
+          <GlassSurface
+            variant="regular"
+            radius={Radii.md}
+            tintColor={theme.dangerLight}
+            style={styles.warningWrap}
+            contentStyle={styles.warningBox}
+          >
             <ShieldAlert size={20} color={theme.danger} />
             <Text style={[styles.warningText, { color: theme.danger }]}>
-              Warning: Bill includes Rx-only medicines. Verify prescription before checkout.
+              Bill includes Rx-only medicines. Verify prescription before checkout.
             </Text>
-          </View>
+          </GlassSurface>
         )}
 
         <Button
-          title={`Complete Sale (${formatCurrency(total)})`}
+          title={`Complete sale (${formatCurrency(total)})`}
           size="lg"
           loading={loading}
           onPress={handleCompleteSale}
           style={styles.submitBtn}
         />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -156,51 +168,31 @@ const styles = StyleSheet.create({
   },
   formPadding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
   },
-  title: {
-    ...Typography.title1,
+  totalCardWrap: {
     marginBottom: Spacing.md,
   },
   totalCard: {
     alignItems: 'center',
-    padding: Spacing.lg,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: Spacing.lg,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
   },
   totalLabel: {
     ...Typography.footnote,
     fontWeight: '500',
-    textTransform: 'uppercase',
   },
   totalValue: {
     ...Typography.largeTitle,
+    ...Typography.tabular,
+    fontSize: 34,
+    lineHeight: 40,
     marginVertical: Spacing.xs,
   },
   totalSub: {
     ...Typography.caption1,
   },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(60, 60, 67, 0.12)',
-  },
-  fieldLabel: {
-    ...Typography.body,
-    width: 140,
-  },
-  input: {
-    flex: 1,
-    ...Typography.body,
-    paddingVertical: 2,
-    textAlign: 'right',
-  },
   segmentedPadding: {
-    padding: Spacing.sm,
+    padding: Spacing.md,
   },
   switchRow: {
     flexDirection: 'row',
@@ -214,25 +206,26 @@ const styles = StyleSheet.create({
     marginRight: Spacing.md,
   },
   switchLabel: {
-    ...Typography.body,
+    ...Typography.callout,
+    fontWeight: '500',
   },
   switchSub: {
     ...Typography.footnote,
     marginTop: 2,
+  },
+  warningWrap: {
+    marginVertical: Spacing.sm,
   },
   warningBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     padding: Spacing.md,
-    borderRadius: Radii.md,
-    borderWidth: 1,
-    marginVertical: Spacing.md,
   },
   warningText: {
     ...Typography.footnote,
     flex: 1,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   submitBtn: {
     marginTop: Spacing.lg,

@@ -4,9 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { Medicine } from '../../data/models/types';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
+import { GlassFilterBar } from '../../components/ui/GlassFilterBar';
 import { SearchBar } from '../../components/ui/SearchBar';
-import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Plus, Package, MapPin, ChevronRight, AlertCircle } from 'lucide-react-native';
@@ -49,81 +51,92 @@ export const MedicineListScreen = ({ navigation }: any) => {
       <Pressable
         onPress={() => navigation.navigate('MedicineDetail', { medicineId: item.id })}
         style={({ pressed }) => [
-          styles.card,
-          {
-            backgroundColor: theme.cardBackground,
-            borderColor: theme.border,
-            opacity: pressed ? 0.9 : 1,
-          },
+          styles.cardWrap,
+          { transform: [{ scale: pressed ? 0.985 : 1 }] },
         ]}
       >
-        <View style={styles.cardHeader}>
-          <View style={styles.titleArea}>
-            <Text style={[styles.nameText, { color: theme.textPrimary }]}>{item.name}</Text>
-            <Text style={[styles.genericText, { color: theme.textSecondary }]}>
-              {item.genericName} • {item.manufacturer}
-            </Text>
-          </View>
-          <Badge label={stockText} variant={badgeVariant} />
-        </View>
-
-        <View style={[styles.cardFooter, { borderTopColor: theme.divider }]}>
-          <View style={styles.footerInfo}>
-            <MapPin size={14} color={theme.textTertiary} />
-            <Text style={[styles.metaText, { color: theme.textTertiary }]}>{item.rackLocation}</Text>
+        <GlassSurface variant="regular" radius={Radii.lg} contentStyle={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.titleArea}>
+              <Text style={[styles.nameText, { color: theme.textPrimary }]} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={[styles.genericText, { color: theme.textSecondary }]} numberOfLines={1}>
+                {item.genericName} • {item.manufacturer}
+              </Text>
+            </View>
+            <Badge label={stockText} variant={badgeVariant} size="sm" />
           </View>
 
-          <View style={styles.footerInfo}>
-            <Package size={14} color={theme.textTertiary} />
-            <Text style={[styles.metaText, { color: theme.textTertiary }]}>GST: {item.gstPercent}%</Text>
-          </View>
+          <View style={[styles.cardFooter, { borderTopColor: theme.divider }]}>
+            <View style={styles.footerInfo}>
+              <MapPin size={13} color={theme.textTertiary} />
+              <Text style={[styles.metaText, { color: theme.textSecondary }]}>{item.rackLocation}</Text>
+            </View>
 
-          <ChevronRight size={18} color={theme.textTertiary} style={styles.chevron} />
-        </View>
+            <View style={styles.footerInfo}>
+              <Package size={13} color={theme.textTertiary} />
+              <Text style={[styles.metaText, { color: theme.textSecondary }]}>GST {item.gstPercent}%</Text>
+            </View>
+
+            <ChevronRight size={17} color={theme.textTertiary} style={styles.chevron} />
+          </View>
+        </GlassSurface>
       </Pressable>
     );
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
-      {/* Top Header */}
-      <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Inventory</Text>
-        <Button
-          title="Add Medicine"
-          size="sm"
-          leftIcon={<Plus size={16} color="#FFFFFF" />}
-          onPress={() => navigation.navigate('AddEditMedicine')}
-        />
-      </View>
-
-      {/* Search Bar */}
-      <View style={styles.searchPadding}>
-        <SearchBar value={searchQuery} onChangeText={setSearchQuery} />
-        <SegmentedControl
-          values={CATEGORIES}
-          selectedValue={selectedCategory}
-          onChange={setSelectedCategory}
-        />
-      </View>
-
-      {/* Medicines List */}
-      <FlatList
-        data={filteredMedicines}
-        keyExtractor={item => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + Spacing.xxxl }]}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <AlertCircle size={40} color={theme.textTertiary} />
-            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Medicines Found</Text>
-            <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-              Try adjusting your search query or add a new medicine to inventory.
+    <GlassBackground>
+      <View style={[styles.container, { paddingTop: insets.top + Spacing.sm }]}>
+        {/* Top Header */}
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>Inventory</Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {filteredMedicines.length} {filteredMedicines.length === 1 ? 'medicine' : 'medicines'} shown
             </Text>
           </View>
-        }
-      />
-    </View>
+          <Button
+            title="Add Medicine"
+            size="sm"
+            leftIcon={<Plus size={16} color="#FFFFFF" />}
+            onPress={() => navigation.navigate('AddEditMedicine')}
+          />
+        </View>
+
+        {/* Search & Scrollable Category Filter */}
+        <View style={styles.searchPadding}>
+          <SearchBar value={searchQuery} onChangeText={setSearchQuery} />
+          <GlassFilterBar
+            options={CATEGORIES}
+            selectedValue={selectedCategory}
+            onChange={setSelectedCategory}
+          />
+        </View>
+
+        {/* Medicines List */}
+        <FlatList
+          data={filteredMedicines}
+          keyExtractor={item => item.id}
+          renderItem={renderItem}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: insets.bottom + Layout.tabBarClearance },
+          ]}
+          ListEmptyComponent={
+            <GlassSurface variant="subtle" radius={Radii.lg} contentStyle={styles.emptyContainer}>
+              <AlertCircle size={36} color={theme.textTertiary} />
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Medicines Found</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                Try adjusting your search query or add a new medicine to inventory.
+              </Text>
+            </GlassSurface>
+          }
+        />
+      </View>
+    </GlassBackground>
   );
 };
 
@@ -136,29 +149,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.xs,
+    marginBottom: Spacing.xs,
   },
   title: {
     ...Typography.title1,
+  },
+  subtitle: {
+    ...Typography.caption1,
+    ...Typography.tabular,
+    marginTop: 2,
   },
   searchPadding: {
     paddingHorizontal: Spacing.lg,
     marginTop: Spacing.xs,
   },
   listContent: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
+  },
+  cardWrap: {
+    marginBottom: Spacing.md,
   },
   card: {
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md + 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.sm + 2,
   },
   titleArea: {
     flex: 1,
@@ -181,10 +201,11 @@ const styles = StyleSheet.create({
   footerInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   metaText: {
     ...Typography.caption1,
+    ...Typography.tabular,
   },
   chevron: {
     marginLeft: 'auto',
@@ -193,6 +214,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: Spacing.xxxl,
+    paddingHorizontal: Spacing.xl,
+    marginTop: Spacing.lg,
   },
   emptyTitle: {
     ...Typography.headline,
@@ -202,6 +225,5 @@ const styles = StyleSheet.create({
     ...Typography.footnote,
     textAlign: 'center',
     marginTop: Spacing.xs,
-    paddingHorizontal: Spacing.xl,
   },
 });

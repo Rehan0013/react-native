@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { supplierOrderRepo } from '../../data/repositories/supplierOrderRepo';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -12,6 +15,7 @@ import { Edit, Phone, Mail, MapPin, FileText, ShoppingBag } from 'lucide-react-n
 
 export const SupplierDetailScreen = ({ route, navigation }: any) => {
   const { supplierId } = route.params || {};
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   useDatabaseState();
 
@@ -22,41 +26,49 @@ export const SupplierDetailScreen = ({ route, navigation }: any) => {
 
   if (!supplier) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <Text style={[styles.errorText, { color: theme.textPrimary }]}>Supplier not found.</Text>
-      </View>
+      <GlassBackground>
+        <View style={styles.emptyCenter}>
+          <Text style={[styles.errorText, { color: theme.textPrimary }]}>Supplier not found.</Text>
+        </View>
+      </GlassBackground>
     );
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.padding}>
-        {/* Header Profile Card */}
-        <View style={[styles.profileCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.padding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <GlassSurface variant="elevated" radius={Radii.xl} style={styles.profileWrap} contentStyle={styles.profileCard}>
           <View style={styles.rowBetween}>
             <View style={styles.flex1}>
               <Text style={[styles.title, { color: theme.textPrimary }]}>{supplier.name}</Text>
               <Text style={[styles.contact, { color: theme.textSecondary }]}>
-                Contact Person: {supplier.contactPerson}
+                Contact: {supplier.contactPerson}
               </Text>
             </View>
             <Badge
               label={outstanding > 0 ? `Due ${formatCurrency(outstanding)}` : 'No Dues'}
               variant={outstanding > 0 ? 'warning' : 'success'}
+              size="sm"
             />
           </View>
 
           <Button
             title="Edit Supplier Info"
-            variant="outline"
+            variant="glass"
             size="sm"
-            leftIcon={<Edit size={16} color={theme.primary} />}
+            leftIcon={<Edit size={15} color={theme.primary} />}
             onPress={() => navigation.navigate('AddEditSupplier', { supplierId: supplier.id })}
             style={styles.editBtn}
           />
-        </View>
+        </GlassSurface>
 
-        {/* Order Wishlist & Planning Section */}
         <ListGroup header="Next Order Planning & Drafts">
           <ListRow
             label="Order Drafts & Wishlists"
@@ -77,31 +89,29 @@ export const SupplierDetailScreen = ({ route, navigation }: any) => {
           />
         </ListGroup>
 
-        {/* Contact Info ListGroup */}
         <ListGroup header="Contact Details & Tax Info">
           <ListRow
             label="Phone"
             value={supplier.phone}
-            leftIcon={<Phone size={18} color={theme.textSecondary} />}
+            leftIcon={<Phone size={17} color={theme.textSecondary} />}
           />
           <ListRow
             label="Email"
             value={supplier.email}
-            leftIcon={<Mail size={18} color={theme.textSecondary} />}
+            leftIcon={<Mail size={17} color={theme.textSecondary} />}
           />
           <ListRow
             label="Address"
             value={supplier.address}
-            leftIcon={<MapPin size={18} color={theme.textSecondary} />}
+            leftIcon={<MapPin size={17} color={theme.textSecondary} />}
           />
           <ListRow
             label="GSTIN"
             value={supplier.gstNumber}
-            leftIcon={<FileText size={18} color={theme.textSecondary} />}
+            leftIcon={<FileText size={17} color={theme.textSecondary} />}
           />
         </ListGroup>
 
-        {/* Purchase Orders History */}
         <ListGroup header={`Purchase Orders (${purchaseOrders.length})`}>
           {purchaseOrders.length === 0 ? (
             <ListRow label="No purchase orders for this supplier" />
@@ -123,8 +133,8 @@ export const SupplierDetailScreen = ({ route, navigation }: any) => {
             ))
           )}
         </ListGroup>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -132,15 +142,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  emptyCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   padding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+  },
+  profileWrap: {
+    marginBottom: Spacing.sm,
   },
   profileCard: {
     padding: Spacing.lg,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: Spacing.md,
   },
   rowBetween: {
     flexDirection: 'row',

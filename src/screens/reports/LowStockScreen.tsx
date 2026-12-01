@@ -1,23 +1,30 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { Text, StyleSheet, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
-import { Plus } from 'lucide-react-native';
 
 export const LowStockScreen = ({ navigation }: any) => {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   useDatabaseState();
 
   const lowStockItems = medicineRepo.getLowStockSummary();
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.padding}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Low Stock Report</Text>
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.padding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Medicines whose total available stock across all batches is below minimum safety threshold.
         </Text>
@@ -30,11 +37,12 @@ export const LowStockScreen = ({ navigation }: any) => {
               <ListRow
                 key={item.medicine.id}
                 label={item.medicine.name}
-                subLabel={`Rack: ${item.medicine.rackLocation} • Threshold: ${item.threshold}`}
+                subLabel={`Rack ${item.medicine.rackLocation} • Threshold: ${item.threshold}`}
                 accessoryRight={
                   <Badge
                     label={`${item.totalQuantity} ${item.medicine.unit}s`}
                     variant={item.totalQuantity === 0 ? 'danger' : 'warning'}
+                    size="sm"
                   />
                 }
                 onPress={() =>
@@ -47,8 +55,8 @@ export const LowStockScreen = ({ navigation }: any) => {
             ))
           )}
         </ListGroup>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -58,14 +66,9 @@ const styles = StyleSheet.create({
   },
   padding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-  },
-  title: {
-    ...Typography.title1,
   },
   subtitle: {
     ...Typography.footnote,
-    marginTop: 4,
-    marginBottom: Spacing.md,
+    marginBottom: Spacing.sm,
   },
 });

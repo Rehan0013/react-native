@@ -1,143 +1,185 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Rect } from 'react-native-svg';
 import { useTheme, useDashboardData } from '../../hooks/useDatabase';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { ShoppingCart, PlusCircle, Barcode, AlertTriangle, Calendar, TrendingUp, ChevronRight } from 'lucide-react-native';
+import { ShoppingCart, Plus, Barcode, Sun, Moon, ChevronRight } from 'lucide-react-native';
 
 export const DashboardHomeScreen = ({ navigation }: any) => {
   const insets = useSafeAreaInsets();
-  const { theme } = useTheme();
+  const { theme, isDark, toggleTheme } = useTheme();
   const {
     todaySalesTotal,
     todayBillCount,
     lowStockCount,
     expiringSoonCount,
     lowStockItems,
-    expiringItems,
     recentSales,
     currencySymbol,
   } = useDashboardData();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+    <GlassBackground>
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxxl }]}
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + Spacing.md,
+            paddingBottom: insets.bottom + Layout.tabBarClearance,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Product Mark & Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={[styles.subHeader, { color: theme.textSecondary }]}>
-              {formatDate(new Date().toISOString(), 'EEEE, dd MMMM')}
-            </Text>
-            <Text style={[styles.title, { color: theme.textPrimary }]}>Medmity Dashboard</Text>
+          <View style={styles.brandRow}>
+            <Svg width={20} height={20} viewBox="0 0 20 20">
+              <Rect x="8" y="2" width="4" height="16" rx="1.5" fill={theme.primary} />
+              <Rect x="2" y="8" width="16" height="4" rx="1.5" fill={theme.primary} />
+            </Svg>
+            <View>
+              <Text style={[styles.title, { color: theme.textPrimary }]}>Medmity</Text>
+              <Text style={[styles.subHeader, { color: theme.textSecondary }]}>
+                {formatDate(new Date().toISOString(), 'EEE, dd MMM yyyy')}
+              </Text>
+            </View>
           </View>
+
+          <Pressable
+            onPress={toggleTheme}
+            hitSlop={8}
+            accessibilityLabel="Toggle color theme"
+            style={({ pressed }) => [
+              styles.themeBtnWrap,
+              { transform: [{ scale: pressed ? 0.94 : 1 }] },
+            ]}
+          >
+            <GlassSurface variant="prominent" radius={Radii.pill} contentStyle={styles.themeBtn}>
+              {isDark ? (
+                <Sun size={18} color={theme.textPrimary} />
+              ) : (
+                <Moon size={18} color={theme.textPrimary} />
+              )}
+            </GlassSurface>
+          </Pressable>
         </View>
 
-        {/* Quick Action Buttons */}
+        {/* Primary Counter Summary Strip (One container divided by 1px rules) */}
+        <GlassSurface variant="regular" radius={Radii.md} style={styles.summaryWrap}>
+          <View style={styles.summaryTop}>
+            <View>
+              <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                Today&apos;s sales
+              </Text>
+              <Text style={[styles.heroValue, { color: theme.textPrimary }]}>
+                {formatCurrency(todaySalesTotal, currencySymbol)}
+              </Text>
+            </View>
+            <View style={styles.billsMeta}>
+              <Text style={[styles.billsCount, { color: theme.textPrimary }]}>{todayBillCount}</Text>
+              <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                {todayBillCount === 1 ? 'bill' : 'bills'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[styles.stripDivider, { backgroundColor: theme.divider }]} />
+
+          <View style={styles.stripRow}>
+            <Pressable
+              onPress={() => navigation.navigate('Reports', { screen: 'LowStock' })}
+              style={({ pressed }) => [
+                styles.stripCell,
+                pressed && { backgroundColor: theme.surfaceSubtle },
+              ]}
+            >
+              <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>Low stock</Text>
+              <View style={styles.stripValueRow}>
+                <Text
+                  style={[
+                    styles.stripValue,
+                    { color: lowStockCount > 0 ? theme.warning : theme.textPrimary },
+                  ]}
+                >
+                  {lowStockCount}
+                </Text>
+                <ChevronRight size={15} color={theme.textTertiary} />
+              </View>
+            </Pressable>
+
+            <View style={[styles.verticalDivider, { backgroundColor: theme.divider }]} />
+
+            <Pressable
+              onPress={() => navigation.navigate('Reports', { screen: 'ExpiringSoon' })}
+              style={({ pressed }) => [
+                styles.stripCell,
+                pressed && { backgroundColor: theme.surfaceSubtle },
+              ]}
+            >
+              <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>Expiring</Text>
+              <View style={styles.stripValueRow}>
+                <Text
+                  style={[
+                    styles.stripValue,
+                    { color: expiringSoonCount > 0 ? theme.danger : theme.textPrimary },
+                  ]}
+                >
+                  {expiringSoonCount}
+                </Text>
+                <ChevronRight size={15} color={theme.textTertiary} />
+              </View>
+            </Pressable>
+          </View>
+        </GlassSurface>
+
+        {/* Counter Actions (1 primary, secondary tonal, scan) */}
         <View style={styles.actionGrid}>
           <Button
-            title="New Sale"
-            leftIcon={<ShoppingCart size={18} color="#FFFFFF" />}
+            title="New sale"
+            leftIcon={<ShoppingCart size={17} color="#FFFFFF" />}
             onPress={() => navigation.navigate('Billing', { screen: 'POSCart' })}
             style={styles.actionBtn}
           />
           <Button
-            title="Add Stock"
-            variant="secondary"
-            leftIcon={<PlusCircle size={18} color={theme.primary} />}
+            title="Add stock"
+            variant="glass"
+            leftIcon={<Plus size={17} color={theme.textPrimary} />}
             onPress={() => navigation.navigate('Inventory', { screen: 'AddStock' })}
             style={styles.actionBtn}
           />
-          <Button
-            title="Scan"
-            variant="outline"
-            leftIcon={<Barcode size={18} color={theme.primary} />}
-            onPress={() => navigation.navigate('BarcodeScanner')}
-            style={styles.scanBtn}
-          />
-        </View>
-
-        {/* Primary KPI Cards */}
-        <View style={styles.kpiRow}>
-          <View style={[styles.kpiCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-            <View style={styles.kpiHeader}>
-              <TrendingUp size={20} color={theme.success} />
-              <Text style={[styles.kpiTitle, { color: theme.textSecondary }]}>Today's Sales</Text>
-            </View>
-            <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
-              {formatCurrency(todaySalesTotal, currencySymbol)}
-            </Text>
-            <Text style={[styles.kpiSub, { color: theme.textTertiary }]}>{todayBillCount} Bills Issued</Text>
-          </View>
-
           <Pressable
-            onPress={() => navigation.navigate('Reports', { screen: 'LowStock' })}
-            style={[styles.kpiCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+            onPress={() => navigation.navigate('BarcodeScanner')}
+            accessibilityLabel="Scan barcode"
+            style={({ pressed }) => [
+              styles.scanBtnWrap,
+              { transform: [{ scale: pressed ? 0.94 : 1 }] },
+            ]}
           >
-            <View style={styles.kpiHeader}>
-              <AlertTriangle size={20} color={lowStockCount > 0 ? theme.warning : theme.success} />
-              <Text style={[styles.kpiTitle, { color: theme.textSecondary }]}>Low Stock</Text>
-            </View>
-            <Text
-              style={[
-                styles.kpiValue,
-                { color: lowStockCount > 0 ? theme.warning : theme.textPrimary },
-              ]}
-            >
-              {lowStockCount} Items
-            </Text>
-            <Text style={[styles.kpiSub, { color: theme.primary }]}>Tap to view list &rarr;</Text>
+            <GlassSurface variant="prominent" radius={Radii.pill} contentStyle={styles.scanBtn}>
+              <Barcode size={20} color={theme.textPrimary} />
+            </GlassSurface>
           </Pressable>
         </View>
 
-        {/* Expiring Alert Banner / Card */}
-        <Pressable
-          onPress={() => navigation.navigate('Reports', { screen: 'ExpiringSoon' })}
-          style={[
-            styles.alertCard,
-            {
-              backgroundColor: expiringSoonCount > 0 ? theme.dangerLight : theme.cardBackground,
-              borderColor: expiringSoonCount > 0 ? theme.danger : theme.border,
-            },
-          ]}
-        >
-          <View style={styles.alertContent}>
-            <Calendar size={22} color={expiringSoonCount > 0 ? theme.danger : theme.info} />
-            <View style={styles.alertTextGroup}>
-              <Text
-                style={[
-                  styles.alertTitle,
-                  { color: expiringSoonCount > 0 ? theme.danger : theme.textPrimary },
-                ]}
-              >
-                Expiring Medicines Alert
-              </Text>
-              <Text style={[styles.alertSub, { color: theme.textSecondary }]}>
-                {expiringSoonCount > 0
-                  ? `${expiringSoonCount} batch(es) expiring within alert window`
-                  : 'All inventory batches are healthy'}
-              </Text>
-            </View>
-            <ChevronRight size={20} color={theme.textTertiary} />
-          </View>
-        </Pressable>
-
-        {/* Low Stock Highlight */}
+        {/* Low Stock Attention */}
         {lowStockItems.length > 0 && (
-          <ListGroup header={`Low Stock Items (${lowStockItems.length})`}>
+          <ListGroup header={`Low stock (${lowStockItems.length})`}>
             {lowStockItems.slice(0, 3).map(item => (
               <ListRow
                 key={item.medicine.id}
                 label={item.medicine.name}
-                subLabel={`Rack: ${item.medicine.rackLocation} | Threshold: ${item.threshold}`}
-                accessoryRight={<Badge label={`${item.totalQuantity} left`} variant="warning" />}
+                subLabel={`Rack ${item.medicine.rackLocation} • Min ${item.threshold}`}
+                accessoryRight={
+                  <Badge label={`${item.totalQuantity} left`} variant="warning" size="sm" />
+                }
                 onPress={() =>
                   navigation.navigate('Inventory', {
                     screen: 'MedicineDetail',
@@ -149,10 +191,13 @@ export const DashboardHomeScreen = ({ navigation }: any) => {
           </ListGroup>
         )}
 
-        {/* Recent Sales History */}
-        <ListGroup header="Recent Counter Bills">
+        {/* Recent Counter Bills */}
+        <ListGroup header="Recent bills">
           {recentSales.length === 0 ? (
-            <ListRow label="No sales recorded today" subLabel="Start a new bill using New Sale button" />
+            <ListRow
+              label="No sales recorded today"
+              subLabel="Start a bill with New sale above"
+            />
           ) : (
             recentSales.map(bill => (
               <ListRow
@@ -171,88 +216,116 @@ export const DashboardHomeScreen = ({ navigation }: any) => {
           )}
         </ListGroup>
       </ScrollView>
-    </View>
+    </GlassBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
   },
   content: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: Spacing.lg,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  title: {
+    ...Typography.title1,
   },
   subHeader: {
     ...Typography.footnote,
-    fontWeight: '500',
-    textTransform: 'uppercase',
+    marginTop: 1,
   },
-  title: {
+  themeBtnWrap: {
+    width: Layout.minTouchTarget,
+    height: Layout.minTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summaryWrap: {
+    marginBottom: Spacing.md,
+  },
+  summaryTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    padding: Spacing.lg,
+  },
+  metricLabel: {
+    ...Typography.footnote,
+    fontWeight: '500',
+  },
+  heroValue: {
     ...Typography.largeTitle,
-    marginTop: Spacing.xs,
+    ...Typography.tabular,
+    fontSize: 32,
+    lineHeight: 38,
+    marginTop: 4,
+  },
+  billsMeta: {
+    alignItems: 'flex-end',
+  },
+  billsCount: {
+    ...Typography.title2,
+    ...Typography.tabular,
+  },
+  stripDivider: {
+    height: 1,
+  },
+  stripRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  stripCell: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  verticalDivider: {
+    width: 1,
+  },
+  stripValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  stripValue: {
+    ...Typography.title2,
+    ...Typography.tabular,
   },
   actionGrid: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.lg,
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
   },
   actionBtn: {
     flex: 1,
   },
+  scanBtnWrap: {
+    width: Layout.minTouchTarget,
+    height: Layout.minTouchTarget,
+  },
   scanBtn: {
-    width: 90,
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  kpiCard: {
-    flex: 1,
-    padding: Spacing.md,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  kpiHeader: {
-    flexDirection: 'row',
+    width: Layout.minTouchTarget,
+    height: Layout.minTouchTarget,
     alignItems: 'center',
-    gap: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
-  kpiTitle: {
-    ...Typography.footnote,
-    fontWeight: '600',
-  },
-  kpiValue: {
-    ...Typography.title2,
-    marginVertical: Spacing.xs,
-  },
-  kpiSub: {
-    ...Typography.caption1,
-    fontWeight: '500',
-  },
-  alertCard: {
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-  },
-  alertContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  alertTextGroup: {
-    flex: 1,
-  },
-  alertTitle: {
-    ...Typography.headline,
-  },
-  alertSub: {
-    ...Typography.footnote,
-    marginTop: 2,
+    justifyContent: 'center',
   },
 });

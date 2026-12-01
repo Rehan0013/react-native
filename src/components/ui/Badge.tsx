@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { useTheme } from '../../hooks/useDatabase';
+import { View, Text, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
 import { Radii, Typography, Spacing } from '../../theme/tokens';
 
 export type BadgeVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
@@ -9,7 +9,7 @@ interface BadgeProps {
   label: string;
   variant?: BadgeVariant;
   size?: 'sm' | 'md';
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const Badge: React.FC<BadgeProps> = ({ label, variant = 'neutral', size = 'md', style }) => {
@@ -27,7 +27,7 @@ export const Badge: React.FC<BadgeProps> = ({ label, variant = 'neutral', size =
         return { bg: theme.infoLight, text: theme.info };
       case 'neutral':
       default:
-        return { bg: theme.inputBackground, text: theme.textSecondary };
+        return { bg: theme.surfaceSubtle, text: theme.textSecondary };
     }
   };
 
@@ -37,19 +37,17 @@ export const Badge: React.FC<BadgeProps> = ({ label, variant = 'neutral', size =
     <View
       style={[
         styles.badge,
-        {
-          backgroundColor: colors.bg,
-          paddingHorizontal: size === 'sm' ? Spacing.xs + 2 : Spacing.sm,
-          paddingVertical: size === 'sm' ? 2 : Spacing.xs - 1,
-        },
+        size === 'sm' ? styles.badgeSm : styles.badgeMd,
+        { backgroundColor: colors.bg },
         style,
       ]}
     >
       <Text
+        numberOfLines={1}
         style={[
           styles.text,
           { color: colors.text },
-          size === 'sm' ? Typography.caption1 : Typography.footnote,
+          size === 'sm' ? Typography.caption2 : Typography.caption1,
         ]}
       >
         {label}
@@ -60,12 +58,21 @@ export const Badge: React.FC<BadgeProps> = ({ label, variant = 'neutral', size =
 
 const styles = StyleSheet.create({
   badge: {
-    borderRadius: Radii.pill,
+    borderRadius: Radii.xs + 2,
     alignSelf: 'flex-start',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  badgeSm: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+  },
+  badgeMd: {
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: 4,
+  },
   text: {
     fontWeight: '600',
+    ...Typography.tabular,
   },
 });

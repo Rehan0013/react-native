@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Share } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useDatabase';
 import { useAlert } from '../../context/AlertContext';
 import { exportDatabaseJSON, importDatabaseJSON } from '../../data/database/backup';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
 import { ListGroup } from '../../components/ui/ListGroup';
 import { Button } from '../../components/ui/Button';
-import { Download, Upload, Copy, CheckCircle } from 'lucide-react-native';
+import { Download, Upload } from 'lucide-react-native';
 
-export const BackupRestoreScreen = ({ navigation }: any) => {
+export const BackupRestoreScreen = () => {
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { showConfirm, showSuccess, showError, showWarning } = useAlert();
 
   const [exportJson, setExportJson] = useState('');
   const [importJsonText, setImportJsonText] = useState('');
-  const [copied, setCopied] = useState(false);
 
   const handleGenerateBackup = () => {
     const json = exportDatabaseJSON();
@@ -58,14 +60,19 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={styles.padding}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Offline Backup & Restore</Text>
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[
+          styles.padding,
+          { paddingBottom: insets.bottom + Layout.tabBarClearance },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Medmity stores all medicines, batches, sales, and ledger entries locally. Export a JSON snapshot to save off-device or migrate data.
         </Text>
 
-        {/* Export Section */}
         <ListGroup header="Export Database Backup">
           <View style={styles.cardInner}>
             <Button
@@ -85,23 +92,22 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
                     {
                       backgroundColor: theme.inputBackground,
                       color: theme.textPrimary,
-                      borderColor: theme.border,
+                      borderColor: theme.divider,
                     },
                   ]}
                 />
                 <Button
-                  title="Share Backup File / Text"
-                  variant="secondary"
+                  title="Share Backup Text"
+                  variant="glass"
                   leftIcon={<Upload size={18} color={theme.primary} />}
                   onPress={handleShareBackup}
-                  style={{ marginTop: Spacing.sm }}
+                  style={styles.shareBtn}
                 />
               </View>
             )}
           </View>
         </ListGroup>
 
-        {/* Restore Section */}
         <ListGroup header="Import / Restore From Backup">
           <View style={styles.cardInner}>
             <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
@@ -119,7 +125,7 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
                 {
                   backgroundColor: theme.inputBackground,
                   color: theme.textPrimary,
-                  borderColor: theme.border,
+                  borderColor: theme.divider,
                 },
               ]}
             />
@@ -128,12 +134,12 @@ export const BackupRestoreScreen = ({ navigation }: any) => {
               variant="danger"
               leftIcon={<Upload size={18} color="#FFFFFF" />}
               onPress={handleRestoreBackup}
-              style={{ marginTop: Spacing.md }}
+              style={styles.restoreBtn}
             />
           </View>
         </ListGroup>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -143,18 +149,13 @@ const styles = StyleSheet.create({
   },
   padding: {
     padding: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-  },
-  title: {
-    ...Typography.title1,
   },
   subtitle: {
     ...Typography.footnote,
-    marginTop: 4,
     marginBottom: Spacing.md,
   },
   cardInner: {
-    padding: Spacing.md,
+    padding: Spacing.lg,
   },
   exportArea: {
     marginTop: Spacing.md,
@@ -163,9 +164,12 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: 11,
     height: 120,
-    borderRadius: Radii.sm,
-    padding: Spacing.sm,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  shareBtn: {
+    marginTop: Spacing.sm,
   },
   inputLabel: {
     ...Typography.footnote,
@@ -175,8 +179,12 @@ const styles = StyleSheet.create({
     fontFamily: 'monospace',
     fontSize: 11,
     height: 120,
-    borderRadius: Radii.sm,
-    padding: Spacing.sm,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
+    textAlignVertical: 'top',
+  },
+  restoreBtn: {
+    marginTop: Spacing.md,
   },
 });

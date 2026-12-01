@@ -1,7 +1,8 @@
-import React from 'react';
-import { Modal, View, Text, StyleSheet, Pressable } from 'react-native';
-import { useTheme } from '../../hooks/useDatabase';
+import React, { useEffect, useRef } from 'react';
+import { Modal, View, Text, StyleSheet, Pressable, Animated, Easing } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
 import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { GlassSurface } from './GlassSurface';
 import { Button } from './Button';
 import { CheckCircle2, AlertTriangle, AlertCircle, Info } from 'lucide-react-native';
 
@@ -30,74 +31,88 @@ export const AlertModal: React.FC<AlertModalProps> = ({
   buttons = [{ text: 'OK', style: 'default' }],
   onClose,
 }) => {
-  const { theme } = useTheme();
+  const { theme, reduceMotion } = useTheme();
+  const scaleAnim = useRef(new Animated.Value(0.95)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      if (reduceMotion) {
+        scaleAnim.setValue(1);
+        opacityAnim.setValue(1);
+      } else {
+        scaleAnim.setValue(0.95);
+        opacityAnim.setValue(0);
+        Animated.parallel([
+          Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: 160,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.spring(scaleAnim, {
+            toValue: 1,
+            damping: 24,
+            stiffness: 300,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+    }
+  }, [visible, reduceMotion, scaleAnim, opacityAnim]);
 
   if (!visible) return null;
 
   const renderIcon = () => {
     switch (type) {
       case 'success':
-        return (
-          <View style={[styles.iconWrapper, { backgroundColor: 'rgba(52, 199, 89, 0.15)' }]}>
-            <CheckCircle2 size={32} color="#34C759" />
-          </View>
-        );
+        return <CheckCircle2 size={28} color={theme.success} />;
       case 'danger':
-        return (
-          <View style={[styles.iconWrapper, { backgroundColor: 'rgba(255, 59, 48, 0.15)' }]}>
-            <AlertTriangle size={32} color="#FF3B30" />
-          </View>
-        );
+        return <AlertTriangle size={28} color={theme.danger} />;
       case 'warning':
-        return (
-          <View style={[styles.iconWrapper, { backgroundColor: 'rgba(255, 149, 0, 0.15)' }]}>
-            <AlertCircle size={32} color="#FF9500" />
-          </View>
-        );
+        return <AlertCircle size={28} color={theme.warning} />;
       case 'info':
       default:
-        return (
-          <View style={[styles.iconWrapper, { backgroundColor: theme.primary + '20' }]}>
-            <Info size={32} color={theme.primary} />
-          </View>
-        );
+        return <Info size={28} color={theme.primary} />;
     }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      <Animated.View style={[styles.overlay, { backgroundColor: theme.glassScrim, opacity: opacityAnim }]}>
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-          {renderIcon()}
+        <Animated.View style={[styles.cardWrap, { transform: [{ scale: scaleAnim }] }]}>
+          <GlassSurface variant="prominent" radius={Radii.xl} contentStyle={styles.card}>
+            <View style={styles.iconSlot}>{renderIcon()}</View>
 
-          <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
-          {!!message && <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>}
+            <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+            {!!message && <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>}
 
-          <View style={styles.buttonRow}>
-            {buttons.map((btn, index) => {
-              const isDestructive = btn.style === 'destructive';
-              const isCancel = btn.style === 'cancel';
+            <View style={styles.buttonRow}>
+              {buttons.map((btn, index) => {
+                const isDestructive = btn.style === 'destructive';
+                const isCancel = btn.style === 'cancel';
 
-              return (
-                <Button
-                  key={index}
-                  title={btn.text}
-                  variant={isDestructive ? 'danger' : isCancel ? 'outline' : 'primary'}
-                  size="md"
-                  onPress={() => {
-                    onClose();
-                    if (btn.onPress) {
-                      btn.onPress();
-                    }
-                  }}
-                  style={styles.flex1}
-                />
-              );
-            })}
-          </View>
-        </View>
-      </View>
+                return (
+                  <Button
+                    key={index}
+                    title={btn.text}
+                    variant={isDestructive ? 'danger' : isCancel ? 'secondary' : 'primary'}
+                    size="md"
+                    onPress={() => {
+                      onClose();
+                      if (btn.onPress) {
+                        btn.onPress();
+                      }
+                    }}
+                    style={styles.flex1}
+                  />
+                );
+              })}
+            </View>
+          </GlassSurface>
+        </Animated.View>
+      </Animated.View>
     </Modal>
   );
 };
@@ -105,7 +120,6 @@ export const AlertModal: React.FC<AlertModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.xl,
@@ -113,25 +127,15 @@ const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
   },
-  card: {
+  cardWrap: {
     width: '100%',
-    maxWidth: 340,
-    borderRadius: Radii.lg,
+    maxWidth: 344,
+  },
+  card: {
     padding: Spacing.xl,
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 24,
   },
-  iconWrapper: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
+  iconSlot: {
     marginBottom: Spacing.md,
   },
   title: {

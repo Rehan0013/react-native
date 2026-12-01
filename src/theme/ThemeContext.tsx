@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { AccessibilityInfo, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LightThemeColors, DarkThemeColors, ThemeColors } from './tokens';
 import { settingsRepo } from '../data/repositories/settingsRepo';
@@ -12,6 +12,8 @@ interface ThemeContextType {
   theme: ThemeColors;
   isDark: boolean;
   themePreference: ThemePreference;
+  reduceMotion: boolean;
+  reduceTransparency: boolean;
   toggleTheme: () => void;
   setThemePreference: (pref: ThemePreference) => void;
 }
@@ -20,21 +22,45 @@ const ThemeContext = createContext<ThemeContextType>({
   theme: LightThemeColors,
   isDark: false,
   themePreference: 'system',
+  reduceMotion: false,
+  reduceTransparency: false,
   toggleTheme: () => {},
   setThemePreference: () => {},
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const systemColorScheme = useColorScheme(); // 'light' | 'dark' | null
+  const systemColorScheme = useColorScheme();
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>('system');
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceTransparency, setReduceTransparency] = useState(false);
 
   useEffect(() => {
-    // Load persisted theme preference on app start
     AsyncStorage.getItem(THEME_PREF_KEY).then(savedPref => {
       if (savedPref === 'light' || savedPref === 'dark' || savedPref === 'system') {
         setThemePreferenceState(savedPref as ThemePreference);
       }
     });
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(setReduceMotion)
+      .catch(() => {});
+
+    if (typeof AccessibilityInfo.isReduceTransparencyEnabled === 'function') {
+      AccessibilityInfo.isReduceTransparencyEnabled()
+        .then(setReduceTransparency)
+        .catch(() => {});
+    }
+
+    const motionSub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    const transparencySub =
+      typeof AccessibilityInfo.addEventListener === 'function'
+        ? AccessibilityInfo.addEventListener('reduceTransparencyChanged' as any, setReduceTransparency)
+        : null;
+
+    return () => {
+      motionSub.remove();
+      transparencySub?.remove();
+    };
   }, []);
 
   const setThemePreference = (pref: ThemePreference) => {
@@ -44,7 +70,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const toggleTheme = () => {
-    // Determine current effective state
     const currentEffectiveIsDark =
       themePreference === 'system'
         ? systemColorScheme === 'dark'
@@ -54,9 +79,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setThemePreference(nextPref);
   };
 
-  // Determine effective dark mode:
-  // If preference is 'system', follow OS system color scheme.
-  // Otherwise use explicit user choice ('light' or 'dark').
   const isDark =
     themePreference === 'system'
       ? systemColorScheme === 'dark'
@@ -70,6 +92,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         theme,
         isDark,
         themePreference,
+        reduceMotion,
+        reduceTransparency,
         toggleTheme,
         setThemePreference,
       }}

@@ -1,11 +1,10 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useTheme } from '../hooks/useDatabase';
 import { LayoutGrid, Package, ShoppingCart, BarChart3, Settings } from 'lucide-react-native';
 import { AnimatedTabBar } from '../components/navigation/AnimatedTabBar';
 
-// Screens
 import { DashboardHomeScreen } from '../screens/dashboard/DashboardHomeScreen';
 import { MedicineListScreen } from '../screens/inventory/MedicineListScreen';
 import { MedicineDetailScreen } from '../screens/inventory/MedicineDetailScreen';
@@ -40,6 +39,37 @@ const BillingStack = createNativeStackNavigator();
 const ReportsStack = createNativeStackNavigator();
 const SettingsStack = createNativeStackNavigator();
 
+const renderCustomTabBar = (props: BottomTabBarProps) => <AnimatedTabBar {...props} />;
+const renderDashboardIcon = ({ color, size }: { color: string; size: number }) => (
+  <LayoutGrid color={color} size={size} strokeWidth={1.8} />
+);
+const renderInventoryIcon = ({ color, size }: { color: string; size: number }) => (
+  <Package color={color} size={size} strokeWidth={1.8} />
+);
+const renderBillingIcon = ({ color, size }: { color: string; size: number }) => (
+  <ShoppingCart color={color} size={size} strokeWidth={1.8} />
+);
+const renderReportsIcon = ({ color, size }: { color: string; size: number }) => (
+  <BarChart3 color={color} size={size} strokeWidth={1.8} />
+);
+const renderSettingsIcon = ({ color, size }: { color: string; size: number }) => (
+  <Settings color={color} size={size} strokeWidth={1.8} />
+);
+
+const useThemedStackOptions = () => {
+  const { theme } = useTheme();
+  return {
+    headerShown: true,
+    animation: 'slide_from_right' as const,
+    animationDuration: 220,
+    headerStyle: { backgroundColor: theme.background },
+    headerTintColor: theme.primary,
+    headerTitleStyle: { color: theme.textPrimary, fontWeight: '600' as const, fontSize: 17 },
+    headerShadowVisible: false,
+    contentStyle: { backgroundColor: theme.background },
+  };
+};
+
 const DashboardNavigator = () => {
   const { theme } = useTheme();
   return (
@@ -47,7 +77,7 @@ const DashboardNavigator = () => {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
-        animationDuration: 280,
+        animationDuration: 220,
         contentStyle: { backgroundColor: theme.background },
       }}
     >
@@ -57,26 +87,16 @@ const DashboardNavigator = () => {
 };
 
 const InventoryNavigator = () => {
-  const { theme } = useTheme();
+  const stackOptions = useThemedStackOptions();
   return (
-    <InventoryStack.Navigator
-      screenOptions={{
-        headerShown: true,
-        animation: 'slide_from_right',
-        animationDuration: 280,
-        headerStyle: { backgroundColor: theme.cardBackground },
-        headerTintColor: theme.textPrimary,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.background },
-      }}
-    >
+    <InventoryStack.Navigator screenOptions={stackOptions}>
       <InventoryStack.Screen name="MedicineList" component={MedicineListScreen} options={{ headerShown: false }} />
-      <InventoryStack.Screen name="MedicineDetail" component={MedicineDetailScreen} options={{ title: 'Medicine Detail' }} />
+      <InventoryStack.Screen name="MedicineDetail" component={MedicineDetailScreen} options={{ title: 'Medicine detail' }} />
       <InventoryStack.Screen
         name="AddEditMedicine"
         component={AddEditMedicineScreen}
         options={{
-          title: 'Add/Edit Medicine',
+          title: 'Add / Edit medicine',
           presentation: 'modal',
           animation: 'slide_from_bottom',
         }}
@@ -85,7 +105,7 @@ const InventoryNavigator = () => {
         name="AddStock"
         component={AddStockScreen}
         options={{
-          title: 'Add Stock (Purchase Order)',
+          title: 'Add stock',
           presentation: 'modal',
           animation: 'slide_from_bottom',
         }}
@@ -95,99 +115,55 @@ const InventoryNavigator = () => {
 };
 
 const BillingNavigator = () => {
-  const { theme } = useTheme();
+  const stackOptions = useThemedStackOptions();
   return (
-    <BillingStack.Navigator
-      screenOptions={{
-        headerShown: true,
-        animation: 'slide_from_right',
-        animationDuration: 280,
-        headerStyle: { backgroundColor: theme.cardBackground },
-        headerTintColor: theme.textPrimary,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.background },
-      }}
-    >
+    <BillingStack.Navigator screenOptions={stackOptions}>
       <BillingStack.Screen name="POSCart" component={POSCartScreen} options={{ headerShown: false }} />
-      <BillingStack.Screen
-        name="Checkout"
-        component={CheckoutScreen}
-        options={{
-          title: 'Checkout & Payment',
-          animation: 'slide_from_right',
-        }}
-      />
-      <BillingStack.Screen
-        name="InvoicePreview"
-        component={InvoicePreviewScreen}
-        options={{
-          title: 'Invoice Preview',
-          animation: 'slide_from_right',
-        }}
-      />
-      <BillingStack.Screen name="BillHistory" component={BillHistoryScreen} options={{ title: 'Bill History' }} />
+      <BillingStack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
+      <BillingStack.Screen name="InvoicePreview" component={InvoicePreviewScreen} options={{ title: 'Invoice' }} />
+      <BillingStack.Screen name="BillHistory" component={BillHistoryScreen} options={{ title: 'Bill history' }} />
     </BillingStack.Navigator>
   );
 };
 
 const ReportsNavigator = () => {
-  const { theme } = useTheme();
+  const stackOptions = useThemedStackOptions();
   return (
-    <ReportsStack.Navigator
-      screenOptions={{
-        headerShown: true,
-        animation: 'slide_from_right',
-        animationDuration: 280,
-        headerStyle: { backgroundColor: theme.cardBackground },
-        headerTintColor: theme.textPrimary,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.background },
-      }}
-    >
+    <ReportsStack.Navigator screenOptions={stackOptions}>
       <ReportsStack.Screen name="ReportsHome" component={ReportsHomeScreen} options={{ headerShown: false }} />
-      <ReportsStack.Screen name="BillHistory" component={BillHistoryScreen} options={{ title: 'All Bills & History' }} />
-      <ReportsStack.Screen name="ExpiringSoon" component={ExpiringSoonScreen} options={{ title: 'Expiring Medicines' }} />
-      <ReportsStack.Screen name="LowStock" component={LowStockScreen} options={{ title: 'Low Stock Report' }} />
-      <ReportsStack.Screen name="SalesReport" component={SalesReportScreen} options={{ title: 'Sales Analytics' }} />
-      <ReportsStack.Screen name="StockValuation" component={StockValuationScreen} options={{ title: 'Stock Valuation' }} />
+      <ReportsStack.Screen name="BillHistory" component={BillHistoryScreen} options={{ title: 'Bills & invoices' }} />
+      <ReportsStack.Screen name="ExpiringSoon" component={ExpiringSoonScreen} options={{ title: 'Expiring batches' }} />
+      <ReportsStack.Screen name="LowStock" component={LowStockScreen} options={{ title: 'Low stock' }} />
+      <ReportsStack.Screen name="SalesReport" component={SalesReportScreen} options={{ title: 'Sales analytics' }} />
+      <ReportsStack.Screen name="StockValuation" component={StockValuationScreen} options={{ title: 'Stock valuation' }} />
     </ReportsStack.Navigator>
   );
 };
 
 const SettingsNavigator = () => {
-  const { theme } = useTheme();
+  const stackOptions = useThemedStackOptions();
   return (
-    <SettingsStack.Navigator
-      screenOptions={{
-        headerShown: true,
-        animation: 'slide_from_right',
-        animationDuration: 280,
-        headerStyle: { backgroundColor: theme.cardBackground },
-        headerTintColor: theme.textPrimary,
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: theme.background },
-      }}
-    >
+    <SettingsStack.Navigator screenOptions={stackOptions}>
       <SettingsStack.Screen name="SettingsHome" component={SettingsHomeScreen} options={{ headerShown: false }} />
-      <SettingsStack.Screen name="ShopDetails" component={ShopDetailsScreen} options={{ title: 'Shop Profile' }} />
-      <SettingsStack.Screen name="BackupRestore" component={BackupRestoreScreen} options={{ title: 'Backup & Restore' }} />
+      <SettingsStack.Screen name="ShopDetails" component={ShopDetailsScreen} options={{ title: 'Shop profile' }} />
+      <SettingsStack.Screen name="BackupRestore" component={BackupRestoreScreen} options={{ title: 'Backup & restore' }} />
       <SettingsStack.Screen name="SuppliersList" component={SuppliersListScreen} options={{ title: 'Suppliers' }} />
-      <SettingsStack.Screen name="SupplierDetail" component={SupplierDetailScreen} options={{ title: 'Supplier Profile' }} />
+      <SettingsStack.Screen name="SupplierDetail" component={SupplierDetailScreen} options={{ title: 'Supplier' }} />
       <SettingsStack.Screen
         name="AddEditSupplier"
         component={AddEditSupplierScreen}
         options={{
-          title: 'Add/Edit Supplier',
+          title: 'Add / Edit supplier',
           presentation: 'modal',
           animation: 'slide_from_bottom',
         }}
       />
-      <SettingsStack.Screen name="SupplierDraftsList" component={SupplierDraftsListScreen} options={{ title: 'Supplier Order Drafts' }} />
+      <SettingsStack.Screen name="SupplierDraftsList" component={SupplierDraftsListScreen} options={{ title: 'Order drafts' }} />
       <SettingsStack.Screen
         name="SupplierReorderPlan"
         component={SupplierReorderPlanScreen}
         options={{
-          title: 'Supplier Order Wishlist',
+          title: 'Order draft',
           presentation: 'modal',
           animation: 'slide_from_bottom',
         }}
@@ -199,9 +175,10 @@ const SettingsNavigator = () => {
 const MainTabNavigator = () => {
   return (
     <Tab.Navigator
-      tabBar={(props) => <AnimatedTabBar {...props} />}
+      tabBar={renderCustomTabBar}
       screenOptions={{
         headerShown: false,
+        animation: 'none',
       }}
     >
       <Tab.Screen
@@ -209,7 +186,7 @@ const MainTabNavigator = () => {
         component={DashboardNavigator}
         options={{
           tabBarLabel: 'Dashboard',
-          tabBarIcon: ({ color, size }) => <LayoutGrid color={color} size={size} />,
+          tabBarIcon: renderDashboardIcon,
         }}
       />
       <Tab.Screen
@@ -217,7 +194,7 @@ const MainTabNavigator = () => {
         component={InventoryNavigator}
         options={{
           tabBarLabel: 'Inventory',
-          tabBarIcon: ({ color, size }) => <Package color={color} size={size} />,
+          tabBarIcon: renderInventoryIcon,
         }}
       />
       <Tab.Screen
@@ -225,7 +202,7 @@ const MainTabNavigator = () => {
         component={BillingNavigator}
         options={{
           tabBarLabel: 'Billing',
-          tabBarIcon: ({ color, size }) => <ShoppingCart color={color} size={size} />,
+          tabBarIcon: renderBillingIcon,
         }}
       />
       <Tab.Screen
@@ -233,7 +210,7 @@ const MainTabNavigator = () => {
         component={ReportsNavigator}
         options={{
           tabBarLabel: 'Reports',
-          tabBarIcon: ({ color, size }) => <BarChart3 color={color} size={size} />,
+          tabBarIcon: renderReportsIcon,
         }}
       />
       <Tab.Screen
@@ -241,7 +218,7 @@ const MainTabNavigator = () => {
         component={SettingsNavigator}
         options={{
           tabBarLabel: 'Settings',
-          tabBarIcon: ({ color, size }) => <Settings color={color} size={size} />,
+          tabBarIcon: renderSettingsIcon,
         }}
       />
     </Tab.Navigator>
@@ -254,7 +231,7 @@ export const AppNavigator = () => {
       screenOptions={{
         headerShown: false,
         animation: 'fade',
-        animationDuration: 300,
+        animationDuration: 220,
       }}
       initialRouteName="Startup"
     >
@@ -266,7 +243,7 @@ export const AppNavigator = () => {
         options={{
           presentation: 'modal',
           animation: 'slide_from_bottom',
-          animationDuration: 280,
+          animationDuration: 240,
         }}
       />
     </RootStack.Navigator>

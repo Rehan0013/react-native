@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { StyleSheet, Animated, ViewStyle, StyleProp } from 'react-native';
+import { StyleSheet, Animated, ViewStyle, StyleProp, Easing } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
 
 interface AnimatedScreenProps {
   children: React.ReactNode;
@@ -13,25 +14,38 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({
   children,
   style,
   delay = 0,
-  duration = 260,
-  slideDistance = 8,
+  duration = 210,
+  slideDistance = 6,
 }) => {
+  const { reduceMotion } = useTheme();
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const translateYAnim = useRef(new Animated.Value(slideDistance)).current;
+  const translateYAnim = useRef(new Animated.Value(reduceMotion ? 0 : slideDistance)).current;
 
   useEffect(() => {
+    if (reduceMotion) {
+      translateYAnim.setValue(0);
+      const fade = Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 160,
+        useNativeDriver: true,
+      });
+      fade.start();
+      return () => fade.stop();
+    }
+
     const animation = Animated.parallel([
       Animated.timing(opacityAnim, {
         toValue: 1,
         duration,
         delay,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(translateYAnim, {
+      Animated.timing(translateYAnim, {
         toValue: 0,
-        friction: 8,
-        tension: 120,
+        duration,
         delay,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]);
@@ -41,7 +55,7 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({
     return () => {
       animation.stop();
     };
-  }, []);
+  }, [delay, duration, opacityAnim, reduceMotion, translateYAnim]);
 
   return (
     <Animated.View

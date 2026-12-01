@@ -7,13 +7,15 @@ import { supplierRepo } from '../../data/repositories/supplierRepo';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { supplierOrderRepo } from '../../data/repositories/supplierOrderRepo';
 import { SupplierOrderPlan, SupplierOrderItem, OrderPriority, Medicine } from '../../data/models/types';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { Button } from '../../components/ui/Button';
 import { ListGroup } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 import { SearchBar } from '../../components/ui/SearchBar';
-import { Plus, Minus, Trash2, Share2, Zap, PackageCheck, Save, Edit3 } from 'lucide-react-native';
+import { Plus, Minus, Trash2, Share2, Zap, PackageCheck, Save } from 'lucide-react-native';
 
 export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   const { draftId, supplierId } = route.params || {};
@@ -43,7 +45,7 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
         setOrderTitle(newDraft.orderTitle);
       });
     }
-  }, [supplierId]);
+  }, [plan, supplierId]);
 
   const supplier = plan ? supplierRepo.getSupplierById(plan.supplierId) : null;
   const medicines = medicineRepo.getAllMedicines();
@@ -55,9 +57,11 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
 
   if (!plan || !supplier) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <Text style={{ color: theme.textPrimary, padding: 20 }}>Loading draft...</Text>
-      </View>
+      <GlassBackground variant="modal">
+        <View style={styles.loadingWrap}>
+          <Text style={[styles.loadingText, { color: theme.textPrimary }]}>Loading draft...</Text>
+        </View>
+      </GlassBackground>
     );
   }
 
@@ -72,7 +76,6 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleDeleteDraft = () => {
-    if (!plan) return;
     showConfirm({
       title: 'Delete Order Draft',
       message: `Are you sure you want to delete "${plan.orderTitle}"? This cannot be undone.`,
@@ -88,7 +91,6 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleAutoFillLowStock = async () => {
-    if (!plan) return;
     const count = await supplierOrderRepo.autoAddLowStockItemsToDraft(plan.id);
     if (count > 0) {
       const refreshed = supplierOrderRepo.getDraftById(plan.id);
@@ -100,7 +102,6 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleAddMedicineItem = async (med: Medicine) => {
-    if (!plan) return;
     const existingIndex = plan.items.findIndex(i => i.medicineId === med.id);
     let updatedItems: SupplierOrderItem[];
 
@@ -119,19 +120,17 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
       updatedItems = [...plan.items, newItem];
     }
 
-    const updatedPlan = { ...plan, items: updatedItems };
-    await handleSaveDraft(updatedPlan);
+    await handleSaveDraft({ ...plan, items: updatedItems });
     setShowAddSheet(false);
     setMedSearch('');
   };
 
   const handleAddCustomItem = async () => {
-    if (!plan) return;
     if (!customItemName.trim()) {
       showWarning('Required', 'Please enter item name.');
       return;
     }
-    const qty = parseInt(customQty) || 10;
+    const qty = parseInt(customQty, 10) || 10;
     const newItem: SupplierOrderItem = {
       id: `item_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       medicineName: customItemName.trim(),
@@ -139,14 +138,12 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
       requestedQuantity: qty,
       priority: 'normal',
     };
-    const updatedPlan = { ...plan, items: [...plan.items, newItem] };
-    await handleSaveDraft(updatedPlan);
+    await handleSaveDraft({ ...plan, items: [...plan.items, newItem] });
     setCustomItemName('');
     setShowAddSheet(false);
   };
 
   const updateQuantity = async (index: number, delta: number) => {
-    if (!plan) return;
     const updatedItems = [...plan.items];
     const newQty = updatedItems[index].requestedQuantity + delta;
 
@@ -159,7 +156,6 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const togglePriority = async (index: number) => {
-    if (!plan) return;
     const updatedItems = [...plan.items];
     const current = updatedItems[index].priority;
     const next: OrderPriority = current === 'high' ? 'normal' : current === 'normal' ? 'low' : 'high';
@@ -168,18 +164,16 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const removeItem = async (index: number) => {
-    if (!plan) return;
     const updatedItems = [...plan.items];
     updatedItems.splice(index, 1);
     await handleSaveDraft({ ...plan, items: updatedItems });
   };
 
   const handleShareOrder = async () => {
-    if (!plan || !supplier) return;
     const shareText = supplierOrderRepo.formatOrderShareText(plan.id);
     try {
       await Share.share({
-        title: `Order Request - ${supplier?.name}`,
+        title: `Order Request - ${supplier.name}`,
         message: shareText,
       });
     } catch (err: any) {
@@ -188,7 +182,6 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   const handleConvertToStockIn = async () => {
-    if (!plan) return;
     if (plan.items.length === 0) {
       showWarning('Empty Draft', 'Please add items to this draft before converting to Stock-In.');
       return;
@@ -196,7 +189,8 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
 
     showConfirm({
       title: 'Process Stock-In',
-      message: 'Stock received? This will take you to Stock-In entry where you can edit batch numbers, quantities, and prices before adding to inventory.',
+      message:
+        'Stock received? This will take you to Stock-In entry where you can edit batch numbers, quantities, and prices before adding to inventory.',
       confirmText: 'Proceed to Stock-In',
       type: 'info',
       onConfirm: async () => {
@@ -216,11 +210,19 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView contentContainerStyle={[styles.padding, { paddingBottom: insets.bottom + Spacing.xxxl }]}>
-        {/* Draft Title & Status Banner */}
-        <View style={styles.titleSection}>
-          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Draft Title:</Text>
+    <GlassBackground variant="modal">
+      <ScrollView
+        contentContainerStyle={[
+          styles.padding,
+          {
+            paddingBottom:
+              Math.max(insets.bottom, Layout.tabBarBottomOffset) + Layout.tabBarClearance,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <GlassSurface variant="elevated" radius={Radii.xl} style={styles.titleSectionWrap} contentStyle={styles.titleSection}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Draft Title</Text>
           <View style={styles.titleRow}>
             <TextInput
               value={orderTitle}
@@ -228,25 +230,28 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
               onEndEditing={() => handleSaveDraft()}
               placeholder="Draft Name..."
               placeholderTextColor={theme.textTertiary}
-              style={[styles.titleInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+              style={[
+                styles.titleInput,
+                { color: theme.textPrimary, backgroundColor: theme.inputBackground },
+              ]}
             />
             <Badge
-              label={plan.status === 'converted' ? 'STOCK-IN COMPLETE' : 'DRAFT'}
+              label={plan.status === 'converted' ? 'DONE' : 'DRAFT'}
               variant={plan.status === 'converted' ? 'success' : 'info'}
+              size="sm"
             />
           </View>
           <Text style={[styles.supplierText, { color: theme.textSecondary }]}>
             Distributor: {supplier.name} ({supplier.phone})
           </Text>
-        </View>
+        </GlassSurface>
 
-        {/* Action Buttons */}
         <View style={styles.actionGrid}>
           <Button
-            title="Auto-Fill Low Stock"
-            variant="secondary"
+            title="Auto-Fill"
+            variant="glass"
             size="sm"
-            leftIcon={<Zap size={16} color={theme.warning} />}
+            leftIcon={<Zap size={15} color={theme.warning} />}
             onPress={handleAutoFillLowStock}
             style={styles.gridBtn}
           />
@@ -254,15 +259,15 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
             title="Add Item"
             variant="outline"
             size="sm"
-            leftIcon={<Plus size={16} color={theme.primary} />}
+            leftIcon={<Plus size={15} color={theme.primary} />}
             onPress={() => setShowAddSheet(true)}
             style={styles.gridBtn}
           />
           <Button
-            title="Save Draft"
-            variant="secondary"
+            title="Save"
+            variant="glass"
             size="sm"
-            leftIcon={<Save size={16} color={theme.primary} />}
+            leftIcon={<Save size={15} color={theme.primary} />}
             onPress={() => {
               handleSaveDraft();
               showSuccess('Draft Saved', 'Order draft updated successfully.');
@@ -271,68 +276,86 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
           />
         </View>
 
-        {/* Draft Items List */}
         <ListGroup header={`Order Items (${plan.items.length})`}>
           {plan.items.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Plus size={36} color={theme.textTertiary} />
-              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Order Items Added Yet</Text>
+              <Plus size={32} color={theme.textTertiary} />
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+                No Order Items Added Yet
+              </Text>
               <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-                Tap Auto-Fill Low Stock or Add Item to prepare next order draft.
+                Tap Auto-Fill or Add Item to prepare next order draft.
               </Text>
             </View>
           ) : (
-            plan.items.map((item, index) => (
-              <View
-                key={item.id}
-                style={[styles.itemCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-              >
-                <View style={styles.itemHeader}>
-                  <View style={styles.flex1}>
-                    <Text style={[styles.itemName, { color: theme.textPrimary }]}>{item.medicineName}</Text>
-                    {item.notes ? (
-                      <Text style={[styles.itemNote, { color: theme.textSecondary }]}>{item.notes}</Text>
-                    ) : null}
-                  </View>
+            <View style={styles.itemsListWrap}>
+              {plan.items.map((item, index) => (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.itemCard,
+                    index < plan.items.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: theme.divider,
+                    },
+                  ]}
+                >
+                  <View style={styles.itemHeader}>
+                    <View style={styles.flex1}>
+                      <Text style={[styles.itemName, { color: theme.textPrimary }]}>
+                        {item.medicineName}
+                      </Text>
+                      {item.notes ? (
+                        <Text style={[styles.itemNote, { color: theme.textSecondary }]}>
+                          {item.notes}
+                        </Text>
+                      ) : null}
+                    </View>
 
-                  <Pressable onPress={() => togglePriority(index)}>
-                    <Badge
-                      label={item.priority.toUpperCase()}
-                      variant={item.priority === 'high' ? 'danger' : item.priority === 'normal' ? 'info' : 'neutral'}
-                      size="sm"
-                    />
-                  </Pressable>
-                </View>
-
-                <View style={[styles.itemFooter, { borderTopColor: theme.divider }]}>
-                  <View style={styles.qtyControls}>
-                    <Pressable
-                      onPress={() => updateQuantity(index, -1)}
-                      style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
-                    >
-                      <Minus size={14} color={theme.textPrimary} />
-                    </Pressable>
-                    <Text style={[styles.qtyText, { color: theme.textPrimary }]}>
-                      {item.requestedQuantity} {item.unit}s
-                    </Text>
-                    <Pressable
-                      onPress={() => updateQuantity(index, 1)}
-                      style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
-                    >
-                      <Plus size={14} color={theme.textPrimary} />
+                    <Pressable onPress={() => togglePriority(index)}>
+                      <Badge
+                        label={item.priority.toUpperCase()}
+                        variant={
+                          item.priority === 'high'
+                            ? 'danger'
+                            : item.priority === 'normal'
+                            ? 'info'
+                            : 'neutral'
+                        }
+                        size="sm"
+                      />
                     </Pressable>
                   </View>
 
-                  <Pressable onPress={() => removeItem(index)} hitSlop={8}>
-                    <Trash2 size={18} color={theme.danger} />
-                  </Pressable>
+                  <View style={styles.itemFooter}>
+                    <View style={styles.qtyControls}>
+                      <Pressable
+                        onPress={() => updateQuantity(index, -1)}
+                        style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
+                      >
+                        <Minus size={14} color={theme.textPrimary} />
+                      </Pressable>
+                      <Text style={[styles.qtyText, { color: theme.textPrimary }]}>
+                        {item.requestedQuantity} {item.unit}s
+                      </Text>
+                      <Pressable
+                        onPress={() => updateQuantity(index, 1)}
+                        style={[styles.qtyBtn, { backgroundColor: theme.inputBackground }]}
+                      >
+                        <Plus size={14} color={theme.textPrimary} />
+                      </Pressable>
+                    </View>
+
+                    <Pressable onPress={() => removeItem(index)} hitSlop={10}>
+                      <Trash2 size={18} color={theme.danger} />
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ))
+              ))}
+            </View>
           )}
         </ListGroup>
 
-        {/* Order Instructions & Notes */}
         <ListGroup header="Order Notes / Delivery Instructions">
           <View style={styles.notesBox}>
             <TextInput
@@ -343,17 +366,19 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
               placeholderTextColor={theme.textTertiary}
               multiline
               numberOfLines={3}
-              style={[styles.notesInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+              style={[
+                styles.notesInput,
+                { color: theme.textPrimary, backgroundColor: theme.inputBackground },
+              ]}
             />
           </View>
         </ListGroup>
 
-        {/* Bottom Actions: Share, Convert to Stock-In, Delete */}
         <View style={styles.footerActions}>
           {plan.items.length > 0 && (
             <>
               <Button
-                title="Purchased — Add to Stock (Stock-In)"
+                title="Purchased — Add to Stock"
                 variant="primary"
                 size="lg"
                 leftIcon={<PackageCheck size={18} color="#FFFFFF" />}
@@ -361,12 +386,12 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
               />
 
               <Button
-                title="Share / Send Order to Supplier (WhatsApp)"
-                variant="secondary"
+                title="Share Order to Supplier"
+                variant="glass"
                 size="md"
                 leftIcon={<Share2 size={18} color={theme.primary} />}
                 onPress={handleShareOrder}
-                style={{ marginTop: Spacing.sm }}
+                style={styles.shareBtn}
               />
             </>
           )}
@@ -377,18 +402,27 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
             size="md"
             leftIcon={<Trash2 size={18} color="#FFFFFF" />}
             onPress={handleDeleteDraft}
-            style={{ marginTop: Spacing.md }}
+            style={styles.deleteBtn}
           />
         </View>
       </ScrollView>
 
-      {/* Add Item Bottom Sheet */}
-      <BottomSheet visible={showAddSheet} onClose={() => setShowAddSheet(false)} title="Add Item to Order Draft">
-        <SearchBar value={medSearch} onChangeText={setMedSearch} placeholder="Search inventory medicine..." />
+      <BottomSheet
+        visible={showAddSheet}
+        onClose={() => setShowAddSheet(false)}
+        title="Add Item to Order Draft"
+      >
+        <SearchBar
+          value={medSearch}
+          onChangeText={setMedSearch}
+          placeholder="Search inventory medicine..."
+        />
 
         <View style={styles.sheetContent}>
-          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Existing Medicines:</Text>
-          <ScrollView style={{ maxHeight: 200 }}>
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            Existing Medicines
+          </Text>
+          <ScrollView style={styles.sheetScroll}>
             {filteredMeds.map(m => (
               <Pressable
                 key={m.id}
@@ -404,14 +438,19 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
           </ScrollView>
 
           <View style={[styles.customBox, { borderTopColor: theme.divider }]}>
-            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>Or Add Custom Item:</Text>
+            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              Or Add Custom Item
+            </Text>
             <View style={styles.customRow}>
               <TextInput
                 value={customItemName}
                 onChangeText={setCustomItemName}
                 placeholder="Item name (e.g. Surgical Gloves)"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.customInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+                style={[
+                  styles.customInput,
+                  { color: theme.textPrimary, backgroundColor: theme.inputBackground },
+                ]}
               />
               <TextInput
                 value={customQty}
@@ -419,53 +458,64 @@ export const SupplierReorderPlanScreen = ({ route, navigation }: any) => {
                 keyboardType="number-pad"
                 placeholder="Qty"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.qtyInput, { color: theme.textPrimary, backgroundColor: theme.inputBackground }]}
+                style={[
+                  styles.qtyInput,
+                  { color: theme.textPrimary, backgroundColor: theme.inputBackground },
+                ]}
               />
               <Button title="Add" size="sm" onPress={handleAddCustomItem} />
             </View>
           </View>
         </View>
       </BottomSheet>
-    </View>
+    </GlassBackground>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  loadingWrap: {
     flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    ...Typography.headline,
+    padding: Spacing.lg,
   },
   padding: {
     padding: Spacing.lg,
   },
-  titleSection: {
+  titleSectionWrap: {
     marginBottom: Spacing.md,
   },
+  titleSection: {
+    padding: Spacing.lg,
+  },
   sectionLabel: {
-    ...Typography.caption1,
+    ...Typography.footnote,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: 4,
+    marginBottom: Spacing.xs,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   titleInput: {
     flex: 1,
-    ...Typography.title2,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radii.sm,
+    ...Typography.title3,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.md,
   },
   supplierText: {
     ...Typography.footnote,
-    marginTop: 4,
+    marginTop: Spacing.sm,
   },
   actionGrid: {
     flexDirection: 'row',
-    gap: Spacing.xs,
-    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
   gridBtn: {
     flex: 1,
@@ -485,16 +535,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
   },
+  itemsListWrap: {
+    width: '100%',
+  },
   itemCard: {
-    borderRadius: Radii.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md + 2,
   },
   itemHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: Spacing.sm,
   },
   flex1: {
     flex: 1,
@@ -511,17 +562,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: Spacing.md,
-    paddingTop: Spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   qtyControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   qtyBtn: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     borderRadius: Radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -529,27 +578,37 @@ const styles = StyleSheet.create({
   qtyText: {
     ...Typography.footnote,
     fontWeight: '600',
-    minWidth: 50,
+    ...Typography.tabular,
+    minWidth: 54,
     textAlign: 'center',
   },
   notesBox: {
     padding: Spacing.md,
   },
   notesInput: {
-    ...Typography.body,
-    padding: Spacing.sm,
-    borderRadius: Radii.sm,
+    ...Typography.callout,
+    padding: Spacing.md,
+    borderRadius: Radii.md,
     textAlignVertical: 'top',
-    minHeight: 70,
+    minHeight: 74,
   },
   footerActions: {
     marginTop: Spacing.lg,
   },
+  shareBtn: {
+    marginTop: Spacing.sm,
+  },
+  deleteBtn: {
+    marginTop: Spacing.md,
+  },
   sheetContent: {
     marginTop: Spacing.md,
   },
+  sheetScroll: {
+    maxHeight: 200,
+  },
   sheetRow: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sheetTitle: {
@@ -571,17 +630,17 @@ const styles = StyleSheet.create({
   },
   customInput: {
     flex: 2,
-    ...Typography.body,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radii.sm,
+    ...Typography.callout,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.md,
   },
   qtyInput: {
     width: 60,
-    ...Typography.body,
+    ...Typography.callout,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radii.sm,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.md,
     textAlign: 'center',
   },
 });

@@ -1,32 +1,32 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ViewStyle } from 'react-native';
-import { useTheme } from '../../hooks/useDatabase';
+import { View, Text, StyleSheet, Pressable, ViewStyle, StyleProp } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
 import { Radii, Typography, Spacing } from '../../theme/tokens';
+import { GlassSurface } from './GlassSurface';
 import { ChevronRight } from 'lucide-react-native';
 
 interface ListGroupProps {
   header?: string;
   footer?: string;
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const ListGroup: React.FC<ListGroupProps> = ({ header, footer, children, style }) => {
   const { theme } = useTheme();
+  const validChildren = React.Children.toArray(children).filter(React.isValidElement);
 
   return (
     <View style={[styles.container, style]}>
       {header && <Text style={[styles.headerText, { color: theme.textSecondary }]}>{header}</Text>}
-      <View style={[styles.cardGroup, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        {React.Children.map(children, (child, index) => {
-          if (!React.isValidElement(child)) return null;
-          const isLast = index === React.Children.count(children) - 1;
-          return React.cloneElement(child, {
-            // @ts-ignore
+      <GlassSurface variant="regular" radius={Radii.md}>
+        {validChildren.map((child, index) => {
+          const isLast = index === validChildren.length - 1;
+          return React.cloneElement(child as React.ReactElement<any>, {
             showDivider: !isLast,
           });
         })}
-      </View>
+      </GlassSurface>
       {footer && <Text style={[styles.footerText, { color: theme.textTertiary }]}>{footer}</Text>}
     </View>
   );
@@ -60,19 +60,29 @@ export const ListRow: React.FC<ListRowProps> = ({
   const textColor = destructive ? theme.danger : theme.textPrimary;
 
   const content = (
-    <View style={[styles.rowContainer]}>
-      {leftIcon && <View style={styles.leftIconContainer}>{leftIcon}</View>}
+    <View style={styles.rowContainer}>
+      {leftIcon && <View style={styles.leftIconSlot}>{leftIcon}</View>}
       <View style={styles.labelContainer}>
-        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
-        {subLabel && <Text style={[styles.subLabel, { color: theme.textSecondary }]}>{subLabel}</Text>}
+        <Text style={[styles.label, { color: textColor }]} numberOfLines={2}>
+          {label}
+        </Text>
+        {subLabel && (
+          <Text style={[styles.subLabel, { color: theme.textSecondary }]} numberOfLines={2}>
+            {subLabel}
+          </Text>
+        )}
       </View>
 
       <View style={styles.rightContainer}>
-        {value !== undefined && <Text style={[styles.valueText, { color: theme.textSecondary }]}>{value}</Text>}
+        {value !== undefined && (
+          <Text style={[styles.valueText, { color: theme.textPrimary }]} numberOfLines={1}>
+            {value}
+          </Text>
+        )}
         {accessoryRight}
         {onPress && !accessoryRight && (
           <View style={styles.chevron}>
-            {rightIcon || <ChevronRight size={18} color={theme.textTertiary} />}
+            {rightIcon || <ChevronRight size={17} color={theme.textTertiary} />}
           </View>
         )}
       </View>
@@ -86,7 +96,7 @@ export const ListRow: React.FC<ListRowProps> = ({
           onPress={onPress}
           style={({ pressed }) => [
             styles.pressableRow,
-            pressed && { backgroundColor: theme.inputBackground },
+            pressed && { backgroundColor: theme.surfaceSubtle },
           ]}
         >
           {content}
@@ -101,23 +111,18 @@ export const ListRow: React.FC<ListRowProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: Spacing.md,
+    marginVertical: Spacing.sm + 2,
   },
   headerText: {
     ...Typography.footnote,
     fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: Spacing.xs,
-    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+    marginHorizontal: 2,
   },
   footerText: {
-    ...Typography.footnote,
-    marginTop: Spacing.xs,
-    marginHorizontal: Spacing.lg,
-  },
-  cardGroup: {
-    borderRadius: Radii.md,
-    overflow: 'hidden',
+    ...Typography.caption1,
+    marginTop: Spacing.xs + 2,
+    marginHorizontal: 2,
   },
   rowWrapper: {
     width: '100%',
@@ -130,17 +135,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
-    minHeight: 46,
+    minHeight: 50,
   },
-  leftIconContainer: {
+  leftIconSlot: {
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: Spacing.md,
   },
   labelContainer: {
     flex: 1,
     justifyContent: 'center',
+    marginRight: Spacing.sm,
   },
   label: {
-    ...Typography.body,
+    ...Typography.callout,
+    fontWeight: '500',
   },
   subLabel: {
     ...Typography.footnote,
@@ -149,16 +159,18 @@ const styles = StyleSheet.create({
   rightContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.xs,
   },
   valueText: {
-    ...Typography.body,
-    marginRight: Spacing.xs,
+    ...Typography.subhead,
+    fontWeight: '600',
+    ...Typography.tabular,
   },
   chevron: {
-    marginLeft: Spacing.xs,
+    marginLeft: 2,
   },
   divider: {
-    height: StyleSheet.hairlineWidth,
+    height: 1,
     marginLeft: Spacing.lg,
   },
 });

@@ -1,21 +1,25 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, useDatabaseState } from '../../hooks/useDatabase';
 import { useAlert } from '../../context/AlertContext';
 import { medicineRepo } from '../../data/repositories/medicineRepo';
 import { batchRepo } from '../../data/repositories/batchRepo';
 import { ledgerRepo } from '../../data/repositories/ledgerRepo';
 import { formatCurrency, formatDate, getDaysRemaining } from '../../utils/formatters';
-import { Typography, Spacing, Radii } from '../../theme/tokens';
+import { Typography, Spacing, Radii, Layout } from '../../theme/tokens';
+import { GlassBackground } from '../../components/ui/GlassBackground';
+import { GlassSurface } from '../../components/ui/GlassSurface';
 import { ListGroup, ListRow } from '../../components/ui/ListGroup';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { BottomSheet } from '../../components/ui/BottomSheet';
-import { Plus, Edit, Trash2, ArrowUpRight, ArrowDownLeft, ShieldAlert } from 'lucide-react-native';
+import { Plus, Edit, Trash2, ArrowUpRight, ArrowDownLeft } from 'lucide-react-native';
 
 export const MedicineDetailScreen = ({ route, navigation }: any) => {
   const { medicineId } = route.params || {};
+  const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const { showConfirm, showSuccess, showError, showWarning } = useAlert();
   useDatabaseState();
@@ -23,7 +27,6 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
   const [activeTab, setActiveTab] = useState<'batches' | 'ledger'>('batches');
   const [selectedBatchForDispose, setSelectedBatchForDispose] = useState<any>(null);
 
-  // Edit Batch state
   const [editingBatch, setEditingBatch] = useState<any>(null);
   const [editBatchNum, setEditBatchNum] = useState('');
   const [editExpiryDate, setEditExpiryDate] = useState('');
@@ -39,9 +42,11 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
 
   if (!medicine) {
     return (
-      <View style={[styles.container, { backgroundColor: theme.background }]}>
-        <Text style={[styles.errorText, { color: theme.textPrimary }]}>Medicine not found.</Text>
-      </View>
+      <GlassBackground>
+        <View style={styles.emptyCenter}>
+          <Text style={[styles.errorText, { color: theme.textPrimary }]}>Medicine not found.</Text>
+        </View>
+      </GlassBackground>
     );
   }
 
@@ -95,7 +100,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
       return;
     }
 
-    const newQty = parseInt(editQty);
+    const newQty = parseInt(editQty, 10);
     if (isNaN(newQty) || newQty < 0) {
       showWarning('Invalid Quantity', 'Please enter a valid quantity.');
       return;
@@ -136,197 +141,213 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
-      {/* Header Info Card */}
-      <View style={[styles.headerCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
-        <View style={styles.titleRow}>
-          <View style={styles.flex1}>
-            <Text style={[styles.name, { color: theme.textPrimary }]}>{medicine.name}</Text>
-            <Text style={[styles.generic, { color: theme.textSecondary }]}>{medicine.genericName}</Text>
-          </View>
-          <Badge
-            label={`${totalStock} ${medicine.unit}s`}
-            variant={totalStock <= (medicine.minStockThreshold || 20) ? 'warning' : 'success'}
-          />
-        </View>
-
-        <View style={styles.tagRow}>
-          <Badge label={medicine.category.toUpperCase()} variant="info" size="sm" />
-          <Badge label={`Rack: ${medicine.rackLocation}`} variant="neutral" size="sm" />
-          <Badge label={`GST: ${medicine.gstPercent}%`} variant="neutral" size="sm" />
-          {medicine.requiresPrescription && <Badge label="Rx Required" variant="danger" size="sm" />}
-        </View>
-
-        {/* Action Buttons */}
-        <View style={styles.btnRow}>
-          <Button
-            title="Add Stock"
-            size="sm"
-            leftIcon={<Plus size={16} color="#FFFFFF" />}
-            onPress={() => navigation.navigate('AddStock', { medicineId: medicine.id })}
-            style={styles.flex1}
-          />
-          <Button
-            title="Edit Details"
-            variant="outline"
-            size="sm"
-            leftIcon={<Edit size={16} color={theme.primary} />}
-            onPress={() => navigation.navigate('AddEditMedicine', { medicineId: medicine.id })}
-            style={styles.flex1}
-          />
-          <Button
-            title="Delete"
-            variant="danger"
-            size="sm"
-            leftIcon={<Trash2 size={16} color="#FFFFFF" />}
-            onPress={handleDeleteMedicine}
-          />
-        </View>
-      </View>
-
-      {/* Tab Switcher */}
-      <View style={styles.tabMargin}>
-        <SegmentedControl
-          values={[
-            { label: `Batches (${batches.length})`, value: 'batches' },
-            { label: `Stock Ledger (${ledgerEntries.length})`, value: 'ledger' },
-          ]}
-          selectedValue={activeTab}
-          onChange={setActiveTab}
-        />
-      </View>
-
-      {/* Tab Content 1: Batches */}
-      {activeTab === 'batches' && (
-        <View style={styles.sectionPadding}>
-          {batches.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                No active batches available for this medicine.
+    <GlassBackground>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{
+          paddingBottom:
+            Math.max(insets.bottom, Layout.tabBarBottomOffset) + Layout.tabBarClearance,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header Info Glass Card */}
+        <GlassSurface variant="elevated" radius={Radii.xl} style={styles.headerCardWrap} contentStyle={styles.headerCard}>
+          <View style={styles.titleRow}>
+            <View style={styles.flex1}>
+              <Text style={[styles.name, { color: theme.textPrimary }]}>{medicine.name}</Text>
+              <Text style={[styles.generic, { color: theme.textSecondary }]}>
+                {medicine.genericName} • {medicine.manufacturer}
               </Text>
             </View>
-          ) : (
-            batches.map((batch, index) => {
-              const daysLeft = getDaysRemaining(batch.expiryDate);
-              const isExpired = daysLeft <= 0;
-              const isExpiringSoon = daysLeft > 0 && daysLeft <= 60;
+            <Badge
+              label={`${totalStock} ${medicine.unit}s`}
+              variant={totalStock <= (medicine.minStockThreshold || 20) ? 'warning' : 'success'}
+            />
+          </View>
 
-              return (
-                <View
-                  key={batch.id}
-                  style={[styles.batchCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
-                >
-                  <View style={styles.batchHeader}>
-                    <View>
-                      <View style={styles.rowAlign}>
-                        <Text style={[styles.batchNumber, { color: theme.textPrimary }]}>
-                          Batch #{batch.batchNumber}
-                        </Text>
-                        {index === 0 && !isExpired && (
-                          <Badge label="FEFO Preferred" variant="info" size="sm" />
-                        )}
-                      </View>
-                      <Text style={[styles.batchDates, { color: theme.textSecondary }]}>
-                        Exp: {formatDate(batch.expiryDate)} ({daysLeft <= 0 ? 'EXPIRED' : `${daysLeft} days left`})
-                      </Text>
-                    </View>
+          <View style={styles.tagRow}>
+            <Badge label={medicine.category.toUpperCase()} variant="info" size="sm" />
+            <Badge label={`Rack ${medicine.rackLocation}`} variant="neutral" size="sm" />
+            <Badge label={`GST ${medicine.gstPercent}%`} variant="neutral" size="sm" />
+            {medicine.requiresPrescription && <Badge label="Rx Required" variant="danger" size="sm" />}
+          </View>
 
-                    <Badge
-                      label={isExpired ? 'EXPIRED' : isExpiringSoon ? 'EXPIRING' : 'HEALTHY'}
-                      variant={isExpired ? 'danger' : isExpiringSoon ? 'warning' : 'success'}
-                    />
-                  </View>
+          <View style={styles.btnRow}>
+            <Button
+              title="Add Stock"
+              size="sm"
+              leftIcon={<Plus size={15} color="#FFFFFF" />}
+              onPress={() => navigation.navigate('AddStock', { medicineId: medicine.id })}
+              style={styles.flex1}
+            />
+            <Button
+              title="Edit"
+              variant="glass"
+              size="sm"
+              leftIcon={<Edit size={15} color={theme.primary} />}
+              onPress={() => navigation.navigate('AddEditMedicine', { medicineId: medicine.id })}
+              style={styles.flex1}
+            />
+            <Button
+              title="Delete"
+              variant="danger"
+              size="sm"
+              leftIcon={<Trash2 size={15} color="#FFFFFF" />}
+              onPress={handleDeleteMedicine}
+            />
+          </View>
+        </GlassSurface>
 
-                  <View style={[styles.priceGrid, { backgroundColor: theme.inputBackground }]}>
-                    <View>
-                      <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Qty</Text>
-                      <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
-                        {batch.quantityAvailable} {medicine.unit}s
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Cost Price</Text>
-                      <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
-                        {formatCurrency(batch.costPrice)}
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Selling Price</Text>
-                      <Text style={[styles.priceValue, { color: theme.primary }]}>
-                        {formatCurrency(batch.sellingPrice)}
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>MRP</Text>
-                      <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
-                        {formatCurrency(batch.mrp)}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Batch Action Buttons */}
-                  <View style={styles.batchActionRow}>
-                    <Button
-                      title="Edit Batch"
-                      variant="outline"
-                      size="sm"
-                      leftIcon={<Edit size={14} color={theme.primary} />}
-                      onPress={() => handleOpenEditBatchModal(batch)}
-                      style={styles.flex1}
-                    />
-                    <Button
-                      title="Delete Batch"
-                      variant="danger"
-                      size="sm"
-                      leftIcon={<Trash2 size={16} color="#fff" />}
-                      onPress={() => handleDeleteBatch(batch)}
-                      style={styles.flex1}
-                    />
-                  </View>
-
-                  {isExpired && (
-                    <Button
-                      title="Dispose Expired Stock"
-                      variant="danger"
-                      size="sm"
-                      leftIcon={<Trash2 size={14} color="#FFFFFF" />}
-                      onPress={() => setSelectedBatchForDispose(batch)}
-                      style={{ marginTop: Spacing.xs }}
-                    />
-                  )}
-                </View>
-              );
-            })
-          )}
+        {/* Tab Switcher */}
+        <View style={styles.tabMargin}>
+          <SegmentedControl
+            values={[
+              { label: `Batches (${batches.length})`, value: 'batches' },
+              { label: `Stock Ledger (${ledgerEntries.length})`, value: 'ledger' },
+            ]}
+            selectedValue={activeTab}
+            onChange={setActiveTab}
+          />
         </View>
-      )}
 
-      {/* Tab Content 2: Stock Ledger Audit History */}
-      {activeTab === 'ledger' && (
-        <ListGroup header="Audit Trail & Stock Ledger">
-          {ledgerEntries.length === 0 ? (
-            <ListRow label="No audit history recorded" />
-          ) : (
-            ledgerEntries.map(entry => (
-              <ListRow
-                key={entry.id}
-                label={entry.reason}
-                subLabel={`${formatDate(entry.createdAt, 'dd MMM yyyy, hh:mm a')} • ${entry.changeType.toUpperCase()}`}
-                leftIcon={
-                  entry.quantityChange > 0 ? (
-                    <ArrowDownLeft size={20} color={theme.success} />
-                  ) : (
-                    <ArrowUpRight size={20} color={theme.danger} />
-                  )
-                }
-                value={`${entry.quantityChange > 0 ? '+' : ''}${entry.quantityChange}`}
-              />
-            ))
-          )}
-        </ListGroup>
-      )}
+        {/* Tab Content 1: Batches */}
+        {activeTab === 'batches' && (
+          <View style={styles.sectionPadding}>
+            {batches.length === 0 ? (
+              <GlassSurface variant="subtle" radius={Radii.lg} contentStyle={styles.emptyBox}>
+                <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                  No active batches available for this medicine.
+                </Text>
+              </GlassSurface>
+            ) : (
+              batches.map((batch, index) => {
+                const daysLeft = getDaysRemaining(batch.expiryDate);
+                const isExpired = daysLeft <= 0;
+                const isExpiringSoon = daysLeft > 0 && daysLeft <= 60;
 
-      {/* Edit Batch Bottom Sheet Modal */}
+                return (
+                  <GlassSurface
+                    key={batch.id}
+                    variant="regular"
+                    radius={Radii.lg}
+                    tintColor={isExpired ? theme.dangerLight : undefined}
+                    contentStyle={styles.batchCard}
+                  >
+                    <View style={styles.batchHeader}>
+                      <View style={styles.flex1}>
+                        <View style={styles.rowAlign}>
+                          <Text style={[styles.batchNumber, { color: theme.textPrimary }]}>
+                            Batch #{batch.batchNumber}
+                          </Text>
+                          {index === 0 && !isExpired && (
+                            <Badge label="FEFO First" variant="info" size="sm" />
+                          )}
+                        </View>
+                        <Text style={[styles.batchDates, { color: theme.textSecondary }]}>
+                          Exp: {formatDate(batch.expiryDate)} ({daysLeft <= 0 ? 'Expired' : `${daysLeft}d left`})
+                        </Text>
+                      </View>
+
+                      <Badge
+                        label={isExpired ? 'EXPIRED' : isExpiringSoon ? 'EXPIRING' : 'HEALTHY'}
+                        variant={isExpired ? 'danger' : isExpiringSoon ? 'warning' : 'success'}
+                        size="sm"
+                      />
+                    </View>
+
+                    <View style={[styles.priceGrid, { backgroundColor: theme.inputBackground }]}>
+                      <View>
+                        <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Qty</Text>
+                        <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
+                          {batch.quantityAvailable} {medicine.unit}s
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Cost</Text>
+                        <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
+                          {formatCurrency(batch.costPrice)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>Selling</Text>
+                        <Text style={[styles.priceValue, { color: theme.primary }]}>
+                          {formatCurrency(batch.sellingPrice)}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.priceLabel, { color: theme.textSecondary }]}>MRP</Text>
+                        <Text style={[styles.priceValue, { color: theme.textPrimary }]}>
+                          {formatCurrency(batch.mrp)}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.batchActionRow}>
+                      <Button
+                        title="Edit Batch"
+                        variant="glass"
+                        size="sm"
+                        leftIcon={<Edit size={14} color={theme.primary} />}
+                        onPress={() => handleOpenEditBatchModal(batch)}
+                        style={styles.flex1}
+                      />
+                      <Button
+                        title="Delete"
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<Trash2 size={14} color={theme.danger} />}
+                        onPress={() => handleDeleteBatch(batch)}
+                        textStyle={{ color: theme.danger }}
+                        style={[styles.flex1, { borderColor: theme.danger + '45' }]}
+                      />
+                    </View>
+
+                    {isExpired && (
+                      <Button
+                        title="Dispose Expired Stock"
+                        variant="danger"
+                        size="sm"
+                        leftIcon={<Trash2 size={14} color="#FFFFFF" />}
+                        onPress={() => setSelectedBatchForDispose(batch)}
+                        style={styles.disposeBtn}
+                      />
+                    )}
+                  </GlassSurface>
+                );
+              })
+            )}
+          </View>
+        )}
+
+        {/* Tab Content 2: Stock Ledger Audit History */}
+        {activeTab === 'ledger' && (
+          <View style={styles.ledgerPad}>
+            <ListGroup header="Audit Trail & Stock Ledger">
+              {ledgerEntries.length === 0 ? (
+                <ListRow label="No audit history recorded" />
+              ) : (
+                ledgerEntries.map(entry => (
+                  <ListRow
+                    key={entry.id}
+                    label={entry.reason}
+                    subLabel={`${formatDate(entry.createdAt, 'dd MMM yyyy, hh:mm a')} • ${entry.changeType.toUpperCase()}`}
+                    leftIcon={
+                      entry.quantityChange > 0 ? (
+                        <ArrowDownLeft size={18} color={theme.success} />
+                      ) : (
+                        <ArrowUpRight size={18} color={theme.danger} />
+                      )
+                    }
+                    value={`${entry.quantityChange > 0 ? '+' : ''}${entry.quantityChange}`}
+                  />
+                ))
+              )}
+            </ListGroup>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Edit Batch Bottom Sheet */}
       <BottomSheet
         visible={!!editingBatch}
         onClose={() => setEditingBatch(null)}
@@ -341,7 +362,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                 onChangeText={setEditBatchNum}
                 placeholder="e.g. BATCH-001"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
                 autoCapitalize="characters"
               />
             </View>
@@ -353,7 +374,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                 onChangeText={setEditExpiryDate}
                 placeholder="2026-12-31"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
               />
             </View>
 
@@ -365,7 +386,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                 keyboardType="number-pad"
                 placeholder="50"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
               />
             </View>
 
@@ -378,7 +399,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                   keyboardType="numeric"
                   placeholder="10.0"
                   placeholderTextColor={theme.textTertiary}
-                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
                 />
               </View>
               <View style={[styles.inputGroup, styles.flex1]}>
@@ -389,7 +410,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                   keyboardType="numeric"
                   placeholder="15.0"
                   placeholderTextColor={theme.textTertiary}
-                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                  style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
                 />
               </View>
             </View>
@@ -402,14 +423,14 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
                 keyboardType="numeric"
                 placeholder="20.0"
                 placeholderTextColor={theme.textTertiary}
-                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.border, backgroundColor: theme.inputBackground }]}
+                style={[styles.editInput, { color: theme.textPrimary, borderColor: theme.divider, backgroundColor: theme.inputBackground }]}
               />
             </View>
 
             <View style={styles.modalBtnRow}>
               <Button
                 title="Cancel"
-                variant="outline"
+                variant="glass"
                 onPress={() => setEditingBatch(null)}
                 style={styles.flex1}
               />
@@ -423,7 +444,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
         )}
       </BottomSheet>
 
-      {/* Dispose Confirmation Modal */}
+      {/* Dispose Confirmation Sheet */}
       <BottomSheet
         visible={!!selectedBatchForDispose}
         onClose={() => setSelectedBatchForDispose(null)}
@@ -432,17 +453,17 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
         {selectedBatchForDispose && (
           <View>
             <Text style={[styles.modalText, { color: theme.textPrimary }]}>
-              Are you sure you want to dispose {selectedBatchForDispose.quantityAvailable} units from expired batch{' '}
+              Dispose {selectedBatchForDispose.quantityAvailable} units from expired batch{' '}
               {selectedBatchForDispose.batchNumber}?
             </Text>
             <Text style={[styles.modalSub, { color: theme.textSecondary }]}>
-              This will log an `expired_removal` entry in the stock ledger and set batch available quantity to 0.
+              This logs an expired removal entry in the stock ledger and sets available quantity to 0.
             </Text>
 
             <View style={styles.modalBtnRow}>
               <Button
                 title="Cancel"
-                variant="outline"
+                variant="glass"
                 onPress={() => setSelectedBatchForDispose(null)}
                 style={styles.flex1}
               />
@@ -456,7 +477,7 @@ export const MedicineDetailScreen = ({ route, navigation }: any) => {
           </View>
         )}
       </BottomSheet>
-    </ScrollView>
+    </GlassBackground>
   );
 };
 
@@ -464,16 +485,24 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  emptyCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerCardWrap: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.md,
+  },
   headerCard: {
-    margin: Spacing.lg,
     padding: Spacing.lg,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   flex1: {
     flex: 1,
@@ -493,7 +522,7 @@ const styles = StyleSheet.create({
   },
   btnRow: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    gap: Spacing.sm,
     marginTop: Spacing.xs,
   },
   tabMargin: {
@@ -503,10 +532,11 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.md,
   },
+  ledgerPad: {
+    paddingHorizontal: Spacing.lg,
+  },
   batchCard: {
-    padding: Spacing.md,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.md + 2,
   },
   batchHeader: {
     flexDirection: 'row',
@@ -518,6 +548,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
+    flexWrap: 'wrap',
   },
   batchNumber: {
     ...Typography.headline,
@@ -529,8 +560,8 @@ const styles = StyleSheet.create({
   priceGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: Spacing.sm + 2,
-    borderRadius: Radii.sm,
+    padding: Spacing.md,
+    borderRadius: Radii.md,
   },
   priceLabel: {
     ...Typography.caption2,
@@ -538,6 +569,7 @@ const styles = StyleSheet.create({
   priceValue: {
     ...Typography.footnote,
     fontWeight: '600',
+    ...Typography.tabular,
     marginTop: 2,
   },
   emptyBox: {
@@ -563,10 +595,14 @@ const styles = StyleSheet.create({
   modalBtnRow: {
     flexDirection: 'row',
     gap: Spacing.md,
+    marginTop: Spacing.sm,
   },
   batchActionRow: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  disposeBtn: {
     marginTop: Spacing.sm,
   },
   editBatchContainer: {
@@ -577,13 +613,14 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     ...Typography.footnote,
+    fontWeight: '500',
     marginBottom: 4,
   },
   editInput: {
     ...Typography.body,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radii.sm,
+    paddingVertical: Spacing.sm + 2,
+    borderRadius: Radii.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   rowTwoInputs: {
